@@ -1,0 +1,9 @@
+.git/
+.gitignore
+.rsync-exclude
+e2e/
+tests/
+tools/
+node_modules/
+README.md
+LICENSE

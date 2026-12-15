@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lille Gangetabell — dagleg trenings-spel</title>
+<meta name="description" content="Lær den lille gangetabellen (1–10) med daglege utfordringar, poeng, rekkjer og venneliggjar. Heilt utan nett, ingen personlege data.">
+<meta name="theme-color" content="#2f6fed">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="hopp-til" href="#hoved">Hopp til hovudinnhald</a>
+
+<header class="topp">
+  <div class="merke" aria-hidden="true">⚡</div>
+  <div class="merke-tekst">
+    <span class="navn">Lille Gangetabell</span>
+    <span class="dato" id="dato-label"></span>
+  </div>
+  <div class="streak-boks" id="streak-boks" aria-label="Rekkje med dagar">
+    <span class="flamme" id="flamme" aria-hidden="true">🔥</span>
+    <span class="streak-tal" id="streak-tal">0</span>
+  </div>
+  <button class="tenn" id="knapp-innstillinger" aria-label="Innstillinger">⚙️</button>
+</header>
+
+<main id="hoved">
+
+  <!-- HEIM -->
+  <section class="skjerm" id="skjerm-heim" aria-label="Heim">
+    <div class="kort dag-kort">
+      <div class="dag-topp">
+        <span class="dag-merke">Dagens utfordring</span>
+        <span class="dag-status" id="dag-status"></span>
+      </div>
+      <div class="dag-poeng" id="dag-poeng" aria-live="polite"></div>
+      <button class="cta" id="knapp-start-dag">▶ Start dagens oppdrag</button>
+      <div class="nedtelling" id="nedtelling" aria-live="off"></div>
+    </div>
+    <div class="rad">
+      <button class="kt" id="knapp-fritrening">🏋️ Fritrening</button>
+      <button class="kt" id="knapp-leiar">🏆 Ledertavle</button>
+    </div>
+    <div class="kort mini-leiar" id="mini-leiar"></div>
+  </section>
+
+  <!-- SPILL -->
+  <section class="skjerm skjerm-spill" id="skjerm-spill" hidden aria-label="Spel">
+    <div class="spill-topp">
+      <span class="framsteg" id="framsteg">1 / 25</span>
+      <span class="poeng-vis" id="spill-poeng" aria-live="polite">0 p</span>
+      <span class="rekke-vis" id="spill-rekke" aria-label="Riktige på rad"></span>
+      <button class="tenn" id="knapp-avbryt" aria-label="Avbryt økta">✕</button>
+    </div>
+    <div class="tidsbar-omramme" aria-hidden="true"><div class="tidsbar" id="tidsbar"></div></div>
+    <div class="oppgave" id="oppgave" aria-live="polite"></div>
+    <div class="svarfelt" id="svarfelt" aria-label="Svaret ditt"></div>
+    <div class="sammenlikning" id="sammenlikning" hidden>
+      <button class="slå-velg" data-svar="v" aria-label="Venstre side er størst">&lt;</button>
+      <button class="slå-velg" data-svar="li" aria-label="Like store">=</button>
+      <button class="slå-velg" data-svar="h" aria-label="Høgre side er størst">&gt;</button>
+    </div>
+    <div class="tilbakemelding" id="tilbakemelding" role="status" aria-live="assertive"></div>
+    <div class="klargjering" id="klargjoring">
+      <div class="tallfelt" id="tallfelt" role="grid" aria-label="Talltastatur"></div>
+      <button class="svar-knapp" id="knapp-svar">Svar</button>
+    </div>
+  </section>
+
+  <!-- RESULTAT -->
+  <section class="skjerm" id="skjerm-resultat" hidden aria-label="Resultat">
+    <div class="kort resultat-kort" id="resultat-kort"></div>
+  </section>
+
+  <!-- FRITREININGSOPPSETT -->
+  <section class="skjerm" id="skjerm-fritt-oppsett" hidden aria-label="Fritrening">
+    <div class="kort">
+      <h2>🏋️ Fritrening</h2>
+      <p class="lemning">Øv i ditt eige tempo — ingen poeng, ingen press. Vi legg vekt på det du treng øve på.</p>
+      <label class="felt">
+        <span>Kva tabell?</span>
+        <select id="fritt-tabell" aria-label="Vel tabell">
+          <option value="blande" selected>Blande (1–10)</option>
+        </select>
+      </label>
+      <label class="felt">
+        <span>Kor mange oppgåver?</span>
+        <select id="fritt-antall" aria-label="Vel tal oppgåver">
+          <option value="10">10</option>
+          <option value="20" selected>20</option>
+          <option value="30">30</option>
+        </select>
+      </label>
+      <button class="cta" id="knapp-start-fritt">▶ Begynn</button>
+      <button class="tilbake" data-att="heim">← Heim</button>
+    </div>
+  </section>
+
+  <!-- LEDERTAVLE -->
+  <section class="skjerm" id="skjerm-leiar" hidden aria-label="Ledertavle">
+    <div class="kort">
+      <div class="faner" role="tablist" aria-label="Periode">
+        <button class="fane aktiv" role="tab" aria-selected="true" data-periode="dag">I dag</button>
+        <button class="fane" role="tab" aria-selected="false" data-periode="veke">Veka</button>
+        <button class="fane" role="tab" aria-selected="false" data-periode="manad">Månaden</button>
+      </div>
+      <div id="leiar-liste" class="leiar-liste"></div>
+      <h3>Vener</h3>
+      <p class="lemning">Legg til vener med kallenamn og skriv inn dagleg poengsum deira. Berre kallenamn — ingen personlege data.</p>
+      <div class="venn-adding">
+        <input id="venn-navn" maxlength="14" placeholder="Kallenamn" aria-label="Namn på ny venn">
+        <button id="knapp-venn-tilsett" class="lite">Legg til</button>
+      </div>
+      <div id="venn-liste"></div>
+      <button class="tilbake" data-att="heim">← Heim</button>
+    </div>
+  </section>
+
+  <!-- INNSTILLINGER -->
+  <section class="skjerm" id="skjerm-innstillinger" hidden aria-label="Innstillinger">
+    <div class="kort">
+      <h2>⚙️ Innstillinger</h2>
+      <label class="felt">
+        <span>Kallenamn</span>
+        <div class="navn-rad">
+          <input id="inn-navn" maxlength="14" placeholder="Kallenamn" aria-label="Kallenamn">
+          <button id="knapp-nytt-navn" class="lite" title="Lag eit nytt kallenamn">🎲</button>
+        </div>
+      </label>
+      <label class="brytar"><input type="checkbox" id="inn-lyd"><span>🔊 Lyd</span></label>
+      <label class="brytar"><input type="checkbox" id="inn-vibrasjon"><span>📳 Vibrasjon</span></label>
+      <div class="fryse-boks">
+        <h3>❄️ Fryse rekkja</h3>
+        <p class="lemning">Éin fryse i veka: ta han i bruk no, så døyr ikkje rekkja sjølv om du går glipp av morgondagen.</p>
+        <div id="fryse-status"></div>
+        <button id="knapp-fryse" class="lite">Bruk frysen</button>
+      </div>
+      <div class="forelder-boks">
+        <h3>👪 Foreldrevising</h3>
+        <div id="forelder-vising"></div>
+      </div>
+      <button id="knapp-nullstill" class="fare">Nullstill alle data</button>
+      <div class="versjons" id="versjonsfot"></div>
+      <button class="tilbake" data-att="heim">← Heim</button>
+    </div>
+  </section>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="fly-lag" id="fly-lag" aria-hidden="true"></div>
+
+<!-- Velkomstmelding ved fyrste opning -->
+<dialog id="dlg-velkom">
+  <div class="kort">
+    <h2>👋 Velkommen!</h2>
+    <p class="lemning">Kvar dag får alle dei same 25 oppgåvene i gangetabellen. Kvifor ikkje kappast med vener om kven som er raskast?</p>
+    <label class="felt">
+      <span>Kallenamn ditt</span>
+      <div class="navn-rad">
+        <input id="velk-navn" maxlength="14" placeholder="t.d. Blits42" aria-label="Kallenamn">
+        <button id="knapp-velk-forslag" class="lite" title="Få eit kallenamn">🎲</button>
+      </div>
+    </label>
+    <p class="privat">🔒 Alt lagrast berre på eininga di. Ingen personlege data sender nokon stad.</p>
+    <button class="cta" id="knapp-velk-start">Kos deg! 🚀</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-nullstill">
+  <div class="kort">
+    <h2>Nullstille alt?</h2>
+    <p>Poeng, rekkjer, vener og mastery forsvinn. Du kan ikkje angre.</p>
+    <div class="rad">
+      <button id="knapp-nullstill-ja" class="fare">Ja, nullstill</button>
+      <button id="knapp-nullstill-nei" class="lite">Avbryt</button>
+    </div>
+  </div>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+<noscript><p style="padding:2rem;text-align:center">Slå på JavaScript for å spele.</p></noscript>
+</body>
+</html>

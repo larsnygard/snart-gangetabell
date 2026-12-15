@@ -1,0 +1,244 @@
+// E2E: ekte Chromium mot lokal tenar — manifest, SW, cache, offline, spelrunde.
+// Krev: e2e/playwright (symlink til playwright-pakken), python3 http.server på :8123.
+// Kjør: node e2e/run.js
+const PW = require('playwright');
+const { chromium } = PW;
+const { spawn } = require('child_process');
+
+const URL = 'http://127.0.0.1:8123/';
+let ok = 0, feil = 0;
+const sjekk = (namn, sann, detalj = '') => {
+  if (sann) { ok++; console.log('  ✔ ' + namn); }
+  else { feil++; console.error('  ✘ ' + namn + (detalj ? ' — ' + detalj : '')); }
+};
+
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.PW_CHROMIUM || undefined,
+  });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 780 } });
+  const page = await ctx.newPage();
+
+  const feiler = [];
+  page.on('pageerror', e => feiler.push('pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') feiler.push('console: ' + m.text()); });
+
+  // ---------- opning + velkomst ----------
+  await page.goto(URL, { waitUntil: 'networkidle' });
+  sjekk('tittelen render', (await page.title()).includes('Lille Gangetabell'));
+  sjekk('velkomstdialogen kjem ved fyrste opning', await page.locator('#dlg-velkom').isVisible());
+
+  const cdp = await ctx.newCDPSession(page);
+  const man = await cdp.send('Page.getAppManifest');
+  sjekk('Chrome seier manifest = ingen feil', (man.errors || []).length === 0, JSON.stringify(man.errors));
+  sjekk('manifest-iconer blir lesen', (man.manifest && man.manifest.icons || []).length >= 2);
+  const install = await cdp.send('Page.getInstallabilityErrors');
+  sjekk('Chrome seier installerbar (0 feil)', (install.errors || []).length === 0, JSON.stringify(install.errors));
+
+  // ---------- velkomst → namn ----------
+  await page.fill('#velk-navn', 'Testblits');
+  await page.click('#knapp-velk-start');
+  sjekk('velkomst lukkast', !(await page.locator('#dlg-velkom').isVisible()));
+  sjekk('heimskjerm etter velkomst', await page.locator('#skjerm-heim').isVisible());
+  sjekk('CTA-knapp synst', (await page.locator('#knapp-start-dag').textContent()).includes('Start'));
+
+  // ---------- SW + cache ----------
+  await page.waitForFunction(() => navigator.serviceWorker.ready, null, { timeout: 10000 });
+  const reg = await page.evaluate(async () => {
+    const r = (await navigator.serviceWorker.getRegistrations())[0];
+    return r ? { scope: r.scope, state: r.active && r.active.state } : null;
+  });
+  sjekk('SW registrert og aktiv', reg && reg.state === 'activated', JSON.stringify(reg));
+  const cacheInfo = await page.evaluate(async () => {
+    const ks = await caches.keys();
+    const out = {};
+    for (const k of ks) out[k] = (await (await caches.open(k)).keys()).length;
+    return out;
+  });
+  const cacheNamn = Object.keys(cacheInfo)[0] || '';
+  sjekk('cache har namn gangetabell-v…', /^gangetabell-v\d/.test(cacheNamn), cacheNamn);
+  sjekk('cache har ≥17 element', (cacheInfo[cacheNamn] || 0) >= 17, JSON.stringify(cacheInfo));
+  for (const a of ['./index.html', './js/main.js', './css/style.css', './manifest.json', './icons/icon-512.png']) {
+    const treft = await page.evaluate(async (a) => {
+      const r = await caches.match(new URL(a, location.href).href, { ignoreSearch: true });
+      return !!r;
+    }, a);
+    sjekk(`cachet: ${a}`, treft);
+  }
+
+  // ---------- spelrunde (dagens sett) ----------
+  await page.click('#knapp-start-dag');
+  sjekk('spillskjerm', await page.locator('#skjerm-spill').isVisible());
+  const framstegFyrst = await page.locator('#framsteg').textContent();
+  sjekk('framsteg 1/25', framstegFyrst.trim() === '1 / 25', framstegFyrst);
+
+  // Spel heile økta: les oppgåva, svar rett via talltastaturen.
+  const løyp = await page.evaluate(async () => {
+    // Snik inn same logikk: oppgåvetekst → svar. Vi spelar som menneske: les tekst,
+    // trykk knappar. Enklast: eksponert test-hjelpar finst ikkje — les DOM-en.
+    const klikk = (sel) => document.querySelector(sel).click();
+    const tast = (t) => {
+      const b = [...document.querySelectorAll('.tast')].find(x => x.textContent === t);
+      b.click();
+    };
+    const vent = (ms) => new Promise(r => setTimeout(r, ms));
+    const svarFor = (oppgaveEl) => {
+      const t = oppgaveEl.textContent.trim();
+      // "A × B = ?" → produkt; "A × ? = P" → B; "? × B = P" → A; "? × ? = P" → par;
+      // samanlikning: handterer med knapp; rekke: "a, b, c, ?" → neste.
+      let m = t.match(/^(\d+)\s*×\s*(\d+)\s*=\s*\?$/);
+      if (m) return { t: 'direkte', v: String(+m[1] * +m[2]) };
+      m = t.match(/^(\d+)\s*×\s*\?\s*=\s*(\d+)$/);
+      if (m) return { t: 'hoyre', v: String(+m[2] / +m[1]) };
+      m = t.match(/^\?\s*×\s*(\d+)\s*=\s*(\d+)$/);
+      if (m) return { t: 'venstre', v: String(+m[2] / +m[1]) };
+      m = t.match(/^\?\s*×\s*\?\s*=\s*(\d+)$/);
+      if (m) {
+        const p = +m[1];
+        for (let a = Math.max(2, Math.ceil(p / 10)); a <= Math.min(9, Math.floor(p / 2)); a++) {
+          if (p % a === 0 && p / a <= 10 && p / a >= 2) return { t: 'par', v: [a, p / a] };
+        }
+        return null;
+      }
+      m = t.match(/^(\d+)\s*×\s*(\d+)\s*\?\s*(\d+)\s*×\s*(\d+)$/);
+      if (m) {
+        const v = +m[1] * +m[2], h = +m[3] * +m[4];
+        return { t: 'sml', v: v > h ? '<' : h > v ? '>' : '=' };
+      }
+      m = t.match(/^(.+?),\s*\?$/);
+      if (m) {
+        const ledd = m[1].split(',').map(Number);
+        const d = ledd[1] - ledd[0];
+        return { t: 'rekke', v: String(ledd[ledd.length - 1] + d) };
+      }
+      return null;
+    };
+
+    const logg = [];
+    for (let runde = 0; runde < 25; runde++) {
+      const synslutt = () => !document.getElementById('skjerm-resultat').hidden;
+      const op = document.getElementById('oppgave');
+      const sv = svarFor(op);
+      if (!sv) { logg.push({ runde, feil: 'ukjend oppgåve: ' + op.textContent }); break; }
+      const svars = () => {
+        const s2 = svarFor(document.getElementById('oppgave'));
+        if (!s2) return;
+        if (s2.t === 'sml') {
+          [...document.querySelectorAll('.slå-velg')].find(b => b.textContent.trim() === s2.v).click();
+        } else {
+          document.getElementById('svarfelt').classList.remove('tom');
+          if (s2.t === 'par') {
+            for (const d of String(s2.v[0])) tast(d);
+            tast('✓');
+            for (const d of String(s2.v[1])) tast(d);
+          } else for (const d of s2.v) tast(d);
+          document.getElementById('knapp-svar').click();
+        }
+      };
+      svars();
+      const startNr = document.getElementById('framsteg').textContent;
+      const start = Date.now();
+      while (Date.now() - start < 9000) {
+        await vent(150);
+        if (synslutt()) break;
+        if (document.getElementById('framsteg').textContent !== startNr) break;
+        // feil-svar: «Prøv ei gang til»-teksten kjem etter 2,3 s → omprov utan poeng
+        if (document.getElementById('tilbakemelding').textContent.includes('Prøv')) {
+          await vent(400);
+          svars();
+          logg.push({ runde, omprov: true });
+          const s2 = Date.now();
+          while (Date.now() - s2 < 9000) {
+            await vent(150);
+            if (synslutt()) break;
+            if (document.getElementById('framsteg').textContent !== startNr) break;
+          }
+          break;
+        }
+      }
+      if (synslutt()) break;
+      const no = document.getElementById('framsteg').textContent;
+      if (no === startNr) { logg.push({ runde, feil: 'hang fast på ' + startNr }); break; }
+    }
+    return { logg, slutt: document.getElementById('framsteg').textContent,
+      resultatSynleg: !document.getElementById('skjerm-resultat').hidden,
+      poeng: document.getElementById('spill-poeng').textContent };
+  });
+
+  sjekk('spelrunden gjekk heile vegen utan fastkjøring', !løyp.logg.some(l => l.feil), JSON.stringify(løyp.logg.slice(-3)));
+  sjekk('resultatskjermen kom', løyp.resultatSynleg, 'framsteg: ' + løyp.slutt);
+  const resTal = (await page.locator('.res-tal').first().textContent()) || '';
+  sjekk('resultatet har poengsum', /\d+/.test(resTal), resTal);
+  const delTilStede = await page.locator('#knapp-del').count();
+  sjekk('del-knappen finst', delTilStede === 1);
+
+  // ---------- streak lagra ----------
+  const streak = await page.evaluate(() => JSON.parse(localStorage.getItem('lg:streak')));
+  sjekk('streak = 1 etter første fullføring', streak && streak.current === 1, JSON.stringify(streak));
+  const dagres = await page.evaluate(() => JSON.parse(localStorage.getItem('lg:daglege')));
+  sjekk('dagens resultat lagra', dagres && Object.values(dagres)[0].fullfort === true, JSON.stringify(dagres).slice(0, 120));
+
+  // ---------- heimatt + ledertavle ----------
+  await page.click('#knapp-res-heim');
+  sjekk('heim att etter resultat', await page.locator('#skjerm-heim').isVisible());
+  const dagStatus = await page.locator('#dag-status').textContent();
+  sjekk('status: fullført i dag', dagStatus.includes('Fullført'), dagStatus);
+  await page.click('#knapp-leiar');
+  sjekk('ledertavle viser meg med poeng', (await page.locator('#leiar-liste').textContent()).includes('Testblits'));
+
+  // ---------- innstillinger: brytarar, fryse, forelder ----------
+  await page.click('#knapp-innstillinger');
+  sjekk('innstillinger opnar', await page.locator('#skjerm-innstillinger').isVisible());
+  sjekk('foreldervising har masterceller', (await page.locator('.master-celle').count()) > 0);
+  await page.click('#knapp-fryse');
+  const toastTekst = await page.locator('#toast').textContent();
+  sjekk('fryse-tilbakemelding (streak 1 → avvisast med grunn)', /2 dagar|veka|aktiv/.test(toastTekst), toastTekst);
+
+  // ---------- nedtelling til ny dag ----------
+  await page.click('#skjerm-innstillinger .tilbake');
+  const ned = await page.locator('#nedtelling').textContent();
+  sjekk('nedtelling til ny dag viser tid', /\d\d:\d\d:\d\d/.test(ned), ned);
+
+  // ---------- OFFLINE: ekte fråkopling ----------
+  await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+  await ctx.setOffline(true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(1200);
+  sjekk('app renderar offline', (await page.locator('#skjerm-heim').count()) === 1 || await page.locator('#skjerm-heim').isVisible());
+  sjekk('CTA kan klikkast offline', await page.locator('#knapp-start-dag').isEnabled());
+  sjekk('nedtelling går offline', /\d\d:\d\d:\d\d/.test(await page.locator('#nedtelling').textContent()));
+  // start ei økt offline
+  await page.click('#knapp-start-dag');
+  sjekk('spelar offline', await page.locator('#skjerm-spill').isVisible());
+  await page.click('#knapp-avbryt');
+  await ctx.setOffline(false);
+
+  // ---------- skjermstørrelse: oppgåva utan scroll ----------
+  await page.goto(URL, { waitUntil: 'networkidle' });
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: 'networkidle' });
+  if (await page.locator('#dlg-velkom').isVisible()) {
+    await page.fill('#velk-navn', 'Scrolltest');
+    await page.click('#knapp-velk-start');
+  }
+  await page.click('#knapp-start-dag');
+  const høyde = await page.evaluate(() => {
+    const r = document.getElementById('oppgave').getBoundingClientRect();
+    return { bunn: r.bottom, vindauge: innerHeight, scrollebar: document.documentElement.scrollHeight > innerHeight + 4,
+      fontstorleik: parseFloat(getComputedStyle(document.getElementById('oppgave')).fontSize) };
+  });
+  sjekk('oppgåva får plass på 390×780 utan scroll', !høyde.scrollebar, JSON.stringify(høyde));
+  sjekk('oppgavetext ≥ 44 px', høyde.fontstorleik >= 44, String(høyde.fontstorleik));
+  const tastHøgd = await page.evaluate(() => document.querySelector('.tast').getBoundingClientRect().height);
+  sjekk('tastatur ≥ 56 px høg', tastHøgd >= 56, String(tastHøgd));
+
+  // ---------- tabellnavn: ingen personleg info kravast ----------
+  const html = await page.content();
+  sjekk('ingen backend-URL i kjelde', !/https?:\/\/(?!snart|localhost|127)/.test(html), '');
+
+  sjekk('ingen JS-feil i heile køyrsla', feiler.length === 0, feiler.slice(0, 4).join(' | '));
+
+  await browser.close();
+  console.log(`\n${ok} OK, ${feil} FEIL`);
+  process.exit(feil ? 1 : 0);
+})().catch(e => { console.error('KRASJ:', e); process.exit(1); });
