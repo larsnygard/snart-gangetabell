@@ -2,7 +2,7 @@
    KJØRELEIGE: Any asset change → bump VERSION (og halde den i tråd med
    js/version.js: cache-taggen er v<versjon>-<build>). */
 const APP_VERSION = '1.0.0';
-const BUILD = '1';
+const BUILD = '2';
 const CACHE = 'gangetabell-v' + APP_VERSION + '-' + BUILD;
 
 const ASSETS = [

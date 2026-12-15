@@ -553,8 +553,9 @@ function bind() {
     if (!økt || !økt.ventarSvar) return;
     const op = økt.oppgaver[økt.i];
     if (op.type === 'sammenligning') {
-      if (e.key === 'ArrowLeft') sammenlikningSvar('v');
-      if (e.key === 'ArrowRight') sammenlikningSvar('h');
+      // Piltasten peikar mot den store sida: ← peikar på «<» = høgre størst.
+      if (e.key === 'ArrowLeft') sammenlikningSvar('h');
+      if (e.key === 'ArrowRight') sammenlikningSvar('v');
       if (e.key === 'ArrowDown' || e.key === '=') sammenlikningSvar('li');
       return;
     }

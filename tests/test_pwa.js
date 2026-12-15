@@ -96,6 +96,12 @@ sjekk('lang="nb"', /lang="nb"/.test(html));
 sjekk('hopp-til-lenkje', /class="hopp-til"/.test(html));
 sjekk('viewport-fit=cover', /viewport-fit=cover/.test(html));
 sjekk('aria-live på tilbakemelding', /role="status" aria-live="assertive"/.test(html));
+// Samanlikningsknappane: teiknet peikar mot den store sida — «<» = høgre størst (h), «>» = venstre størst (v).
+const slåKnappar = [...html.matchAll(/data-svar="(v|h|li)"[^>]*>(?:&lt;|&gt;|=)(?=<\/button>)/g)]
+  .map(m => [m[0].includes('&lt;') ? 'lt' : m[0].includes('&gt;') ? 'gt' : '=', m[1]]);
+sjekk('«<»-knappen svarer h (høgre størst)', slåKnappar.some(([g, s]) => g === 'lt' && s === 'h'), JSON.stringify(slåKnappar));
+sjekk('«>»-knappen svarer v (venstre størst)', slåKnappar.some(([g, s]) => g === 'gt' && s === 'v'));
+sjekk('«=»-knappen svarer li', slåKnappar.some(([g, s]) => g === '=' && s === 'li'));
 sjekk('reducert-rørsle i CSS', /prefers-reduced-motion/.test(les('css/style.css')));
 sjekk('ingen raud feilfarge i CSS', !/#e\d{2}[a-f0-9]{3}\b/i.test(les('css/style.css').match(/--feil:[^;]+/)?.[0] || ''));
 

@@ -103,7 +103,8 @@ const sjekk = (namn, sann, detalj = '') => {
       m = t.match(/^(\d+)\s*×\s*(\d+)\s*\?\s*(\d+)\s*×\s*(\d+)$/);
       if (m) {
         const v = +m[1] * +m[2], h = +m[3] * +m[4];
-        return { t: 'sml', v: v > h ? '<' : h > v ? '>' : '=' };
+        // «<» opnar mot høgre (høgre størst), «>» opnar mot venstre (venstre størst)
+        return { t: 'sml', v: h > v ? '<' : v > h ? '>' : '=' };
       }
       m = t.match(/^(.+?),\s*\?$/);
       if (m) {
