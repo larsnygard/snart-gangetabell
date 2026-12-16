@@ -41,7 +41,7 @@ PW_CHROMIUM=~/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome node run.
 
 | Fil | Skildring |
 |---|---|
-| `index.html` | Éin side, 7 skjermar (heim, spill, resultat, galleri, fritt-oppsett, ledartavle, innstillingar) + 2 dialogar |
+| `index.html` | Éin side, 6 skjermar (heim, spill, resultat, galleri, fritt-oppsett, innstillingar) + 3 dialogar (velkom, avatar/full storleik, nullstilling) |
 | `css/style.css` | Mobil-først; eigen blok for låge mobilar (heile spel-VM utan scroll) |
 | `js/main.js` | Applikasjon/tilstand, knyttingar, øktmotor, nivåprøving, avatarpremie |
 | `js/ui.js` | Skjermar, toast, WebAudio-lydar, vibrasjon, standard talltastatur (1 2 3 / 4 5 6 / 7 8 9 / × 0 ⌫), prikke-illustrasjon |
@@ -50,7 +50,6 @@ PW_CHROMIUM=~/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome node run.
 | `js/avatar.js` | 256 Sáhkku-avatarar som premie: deterministisk dagvalg, dedup mot samlinga |
 | `js/scoring.js` | Poeng: 10 + tidsbonus + rekkjebonus; feil = 0, ikkje straff |
 | `js/store.js` | localStorage under `xtab:` — brukar (m/ nivå), daglege, streak, mastery, vener, avatarar |
-| `js/leaderboard.js` | Lokal leiartavle (dag/veke/månad) + veneliste med kallenavn |
 | `js/rng.js` | Deterministisk PRNG (FNV-1a + mulberry32) |
 | `sw.js` | Cache-first app shell; versjonert cache-namn (`xtab-v<versjon>-<build>`) |
 | `manifest.json` | namn/ikon/start_url/scope — relative URL-ar overalt |
@@ -71,9 +70,12 @@ PW_CHROMIUM=~/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome node run.
 - **Standard talltastatur** som telefon og kassa (1 2 3 / 4 5 6 / 7 8 9 / × 0 ⌫).
   `×` er gangeteiknet; i `?×?=48`-oppgåver skil han faktorane. Levering med
   Svar-knapp, Enter eller Space.
-- **Dagssettet er identisk for alle** (seed = datoen + nivåets oppgåvetal). Det
-  gjer den lokale leiartavla rettferdig utan backend: samanlikninga er same
-  oppgåver, same vilkår, og leiar-tal per oppgåve normaliserer mellom nivå.
+- **Dagssettet er identisk for alle** (seed = datoen + nivåets oppgåvetal). Same
+  oppgåver, same vilkår — de som spelar saman, kan måle seg mot kvarandre over
+  skuldra heime. Resultatet kan delast som tekst.
+- **Avatarane er din**: trykk ei galleribrikke (eller premien i resultatet) so
+  opnar avataren i full storleik, med eigen ⬇️-knapp for å lasta biletet ned
+  som vanleg JPG-fil (også offline).
 - **Feil er aldri raude** — berre vennleg oransje. Feil svar: 0 poeng (ingen
   trekk), fasiten kjem med forklaring og **éin omprov** (utan bonus). Barnet
   skal oppleve feil som læring, ikkje skam.

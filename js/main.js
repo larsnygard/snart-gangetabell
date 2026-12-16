@@ -10,13 +10,23 @@ import {
   getNivå, settNivå, getAvatarer, leggTilAvatar,
   nullstillAlleData,
 } from './store.js';
-import { ledertavle, leggTilVenn, fjernVenn, settVennPoeng, venneliste, tilfeldigKallenavn } from './leaderboard.js';
 import {
   el, visSkjerm, toast, spillLyd, settLydPa, vibrasjon, flyPoeng,
   lagTallfelt, prikkeHtml, datoNorsk, formaterTid,
 } from './ui.js';
+import { rngFromString } from './rng.js';
 
 const { $ } = el;
+
+// Anonymt kallenamn (velkomstdialogen) — heilt lokalt, ingen data går ut.
+const KALLENAMN = ['Blits', 'Troll', 'Pilo', 'Bamse', 'Skogen', 'Lava', 'Stjernehav',
+  'Hekkelbra', 'Snarveven', 'Torsken', 'Nordlys', 'Ulabrand', 'Fonna', 'Skipan', 'Vikingen'];
+function tilfeldigKallenavn() {
+  const r = rngFromString('navn:' + Date.now() + Math.random());
+  const n = KALLENAMN[Math.floor(r() * KALLENAMN.length)];
+  const t = 10 + Math.floor(r() * 89);
+  return `${n}${t}`;
+}
 
 // ================== Tilstand ==================
 let dag = dagensDato(0);
@@ -100,18 +110,6 @@ function oppdaterHeim() {
   $('dag-krav').textContent = `Nivå ${nivå}: ${antall} oppgåver · ${tid} s tenketid per oppgåve`
     + (krav ? ` · snitt under ${krav / 1000} s per oppgåve → nivå ${nivå + 1}`
       : ' · maksnivå — berre å nyte! 🏆');
-  oppdaterMiniLeiar();
-}
-
-function oppdaterMiniLeiar() {
-  const rader = ledertavle('dag', dag).filter(r => r.poeng > 0).slice(0, 5);
-  const boks = $('mini-leiar');
-  if (!rader.length) {
-    boks.innerHTML = '<h3>🏆 Dagens ledertavle</h3><p class="lemning">Fullfør dagens oppdrag, så kjem du hit! Speler du mot vener, finn du dei under Ledertavle.</p>';
-    return;
-  }
-  boks.innerHTML = '<h3>🏆 Dagens ledertavle</h3>' + rader.map(r =>
-    `<div class="mini-rad${r.meg ? ' meg' : ''}"><span class="plass">${r.plass}.</span><span>${r.avatar}</span><span class="navn-c">${r.navn}</span><span class="poeng-c">${r.poeng.toFixed(1)} p/oppgåve</span></div>`).join('');
 }
 
 // ================== Spill ==================
@@ -395,7 +393,6 @@ async function avslutt() {
         streakNyhet = `<div class="res-streak">🔥 ${s.current} dagar på rad</div>`;
       }
     }
-    const plassen = ledertavle('dag', dag).find(r => r.meg);
 
     // Nivåprøving: alle klårede + snitt under kravet → opp eit nivå.
     const forrigeNivå = getNivå();
@@ -432,16 +429,18 @@ async function avslutt() {
       ${nivaRett}
       ${avatarHtml}
       <div class="res-radd"><span>I dag</span><b>${tid}</b></div>
-      <div class="res-radd"><span>Plass i dag</span><b>${plassen ? plassen.plass : '–'}.</b></div>
       <button class="cta" id="knapp-del">📤 Del resultatet</button>`;
   }
   HTML += `<div class="rad" style="margin-top:.8rem">
       <button class="kt" id="knapp-res-heim">🏠 Heim</button>
-      <button class="kt" id="knapp-res-leiar">🏆 Tavla</button>
+      <button class="kt" id="knapp-res-galleri">🖼️ Galleriet</button>
     </div>`;
   $('resultat-kort').innerHTML = HTML;
   $('knapp-res-heim').addEventListener('click', () => { visSkjerm('heim'); oppdaterTopp(); oppdaterHeim(); });
-  $('knapp-res-leiar').addEventListener('click', () => visLeiar('dag'));
+  $('knapp-res-galleri').addEventListener('click', () => visGalleri(null));
+  for (const b of $('resultat-kort').querySelectorAll('.premie')) {
+    b.addEventListener('click', () => openAvatarModal(b.querySelector('img').src));
+  }
   const del = $('knapp-del');
   if (del) del.addEventListener('click', delResultat);
   visSkjerm('resultat');
@@ -480,7 +479,8 @@ function visGalleri(sisteFil) {
     const rekke = [...eige].reverse(); // nyaste fyrst
     $('galleri-rutenett').innerHTML = rekke.map((a, i) => {
       const ny = a.fil === sisteFil;
-      return `<figure class="galleri-brikke${ny ? ' ny' : ''}">
+      return `<figure class="galleri-brikke${ny ? ' ny' : ''}" tabindex="0" role="button"
+        aria-label="Opne avataren frå ${datoNorsk(a.dato)} i full storleik">
         <img src="${avatarUrl(a.fil)}" alt="Avatar ${a.fil}" loading="lazy">
         <figcaption>${datoNorsk(a.dato)}</figcaption></figure>`;
     }).join('');
@@ -492,51 +492,26 @@ function visGalleri(sisteFil) {
   });
 }
 
-// ================== Ledertavle ==================
-let leiarPeriode = 'dag';
-function visLeiar(periode) {
-  leiarPeriode = periode || leiarPeriode;
-  visSkjerm('leiar');
-  for (const f of document.querySelectorAll('.fane')) {
-    const aktiv = f.dataset.periode === leiarPeriode;
-    f.classList.toggle('aktiv', aktiv);
-    f.setAttribute('aria-selected', String(aktiv));
-  }
-  const rader = ledertavle(leiarPeriode, dag);
-  const tittel = { dag: 'I dag', veke: 'Denne veka', manad: 'Denne månaden' }[leiarPeriode];
-  $('leiar-liste').innerHTML =
-    `<p class="lemning">Alle spelarar på same nivå får dei same oppgåvene. Poeng per oppgåve gjer at ulike nivå kan målast mot kvarandre.</p>` +
-    rader.map(r =>
-      `<div class="mini-rad${r.meg ? ' meg' : ''}"><span class="plass">${r.plass}.</span><span>${r.avatar}</span><span class="navn-c">${r.navn}</span><span class="poeng-c">${r.poeng.toFixed(1)} p/oppgåve</span></div>`).join('')
-    + `<p class="lemning" style="margin-top:.4rem">${tittel} · ${rader.length} spelar(ar)</p>`;
-  oppdaterVennliste();
+// ================== Avatar i full storleik + nedlasting ==================
+function openAvatarModal(kjelde) {
+  const dlg = $('dlg-avatar');
+  const img = $('dlg-avatar-bilete');
+  const lenkje = $('knapp-avatar-last');
+  img.src = kjelde;
+  const fil = kjelde.slice(kjelde.lastIndexOf('/') + 1);
+  lenkje.download = 'xtab-avatar-' + fil.replace(/\.jpg$/i, '.jpg');
+  // Lasta ned biletet som reell fil (fetch → blobURL) — verkar òg frå cache offline.
+  fetch(kjelde).then(r => r.blob()).then(blob => {
+    if (lenkje.dataset.blobUrl) URL.revokeObjectURL(lenkje.dataset.blobUrl);
+    const url = URL.createObjectURL(blob);
+    lenkje.dataset.blobUrl = url;
+    lenkje.href = url;
+  }).catch(() => { lenkje.href = kjelde; });
+  if (!dlg.open) dlg.showModal();
 }
-
-function oppdaterVennliste() {
-  const v = venneliste();
-  const antall = antallForNivå(getNivå());
-  const dagLabel = dag.slice(8) + '.' + dag.slice(5, 7);
-  $('venn-liste').innerHTML = v.map(venn => {
-    const d = venn.dager && venn.dager[dag];
-    const p = d ? d.poeng : '';
-    const a = d && d.antall ? d.antall : '';
-    return `<div class="venn-rad"><span>${venn.avatar}</span><span class="navn-c">${venn.navn}</span>
-      <label style="font-size:.8rem">poeng ${dagLabel}: <input type="number" min="0" max="9999" inputmode="numeric" value="${p}" data-venn="${venn.navn}" data-felt="poeng" aria-label="Poeng for ${venn.navn} i dag"></label>
-      <label style="font-size:.8rem">oppgåver: <input type="number" min="1" max="60" inputmode="numeric" value="${a}" placeholder="${antall}" data-venn="${venn.navn}" data-felt="antall" aria-label="Tal oppgåver for ${venn.navn} i dag"></label>
-      <button class="slett-venn" data-venn="${venn.navn}" aria-label="Fjern ${venn.navn}">✕</button></div>`;
-  }).join('');
-  for (const inp of $('venn-liste').querySelectorAll('input')) {
-    inp.addEventListener('change', () => {
-      const venn = venneliste().find(x => x.navn === inp.dataset.venn);
-      const d = (venn.dager && venn.dager[dag]) || {};
-      d[inp.dataset.felt] = inp.value;
-      settVennPoeng(inp.dataset.venn, dag, d.poeng, d.antall || antall);
-      visLeiar();
-    });
-  }
-  for (const b of $('venn-liste').querySelectorAll('button.slett-venn')) {
-    b.addEventListener('click', () => { fjernVenn(b.dataset.venn); visLeiar(); });
-  }
+function lukkAvatarModal() {
+  const dlg = $('dlg-avatar');
+  if (dlg.open) dlg.close();
 }
 
 // ================== Innstillingar ==================
@@ -603,7 +578,6 @@ function bind() {
   $('knapp-innstillinger').addEventListener('click', visInnstillinger);
   $('knapp-start-dag').addEventListener('click', startDaglig);
   $('knapp-fritrening').addEventListener('click', () => visSkjerm('fritt-oppsett'));
-  $('knapp-leiar').addEventListener('click', () => visLeiar('dag'));
   $('knapp-galleri').addEventListener('click', () => visGalleri(null));
   $('knapp-start-fritt').addEventListener('click', startFritt);
   $('niva-boks').addEventListener('click', () => {
@@ -619,18 +593,25 @@ function bind() {
   for (const b of document.querySelectorAll('.tilbake')) {
     b.addEventListener('click', () => { visSkjerm(b.dataset.att); oppdaterHeim(); });
   }
-  for (const f of document.querySelectorAll('.fane')) {
-    f.addEventListener('click', () => visLeiar(f.dataset.periode));
+  // Avatar-dialogen: eiga lukking (møter ikkje .tilbake-løkka for skjermene)
+  $('knapp-avatar-lukk').addEventListener('click', lukkAvatarModal);
+  // Delegert klikk: galleribrikker og nyaste-premie opnar avataren i full storleik
+  const opneFra = e => {
+    const brikke = e.target.closest('.galleri-brikke, .galleri-nyboks');
+    const img = brikke && brikke.querySelector('img');
+    if (img) openAvatarModal(img.src);
+  };
+  for (const id of ['galleri-rutenett', 'galleri-nyboks']) {
+    $(id).addEventListener('click', opneFra);
+    $(id).addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); opneFra(e); }
+    });
   }
   for (const b of document.querySelectorAll('.slå-velg')) {
     b.setAttribute('aria-pressed', 'false');
     b.addEventListener('click', () => sammenlikningSvar(b.dataset.svar));
   }
   $('knapp-svar').addEventListener('click', () => leverSvar());
-  $('knapp-venn-tilsett').addEventListener('click', () => {
-    const r = leggTilVenn($('venn-navn').value);
-    if (r.ok) { $('venn-navn').value = ''; visLeiar(); } else toast(r.grunn);
-  });
 
   // Velkomst
   $('knapp-velk-forslag').addEventListener('click', () => { $('velk-navn').value = tilfeldigKallenavn(); });

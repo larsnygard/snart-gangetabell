@@ -16,7 +16,7 @@ const sjekk = (namn, sann, detalj = '') => {
   const browser = await chromium.launch({
     executablePath: process.env.PW_CHROMIUM || undefined,
   });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 780 } });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, acceptDownloads: true });
   const page = await ctx.newPage();
 
   const feiler = [];
@@ -202,14 +202,37 @@ const sjekk = (namn, sann, detalj = '') => {
     return img.naturalWidth > 0 ? 'ok' : 'lade ikkje';
   });
   sjekk('avatar-biletet faktisk lasta', avatarSynleg === 'ok', avatarSynleg);
+
+  // ---------- avatar i full storleik + nedlasting ----------
+  await page.click('#galleri-rutenett figure');
+  sjekk('trykk på avataren opnar full storleik', await page.locator('#dlg-avatar').isVisible());
+  const fullStorlek = await page.evaluate(() => {
+    const img = document.getElementById('dlg-avatar-bilete');
+    return img.decode ? img.decode().then(() => img.clientWidth >= 250) : img.clientWidth >= 250;
+  });
+  sjekk('dialogen viser biletet i full storleik (≥250 px)', fullStorlek === true || fullStorlek === 1);
+  const nedlastbar = await page.evaluate(async () => {
+    const a = document.getElementById('knapp-avatar-last');
+    for (let i = 0; i < 30 && !a.href.startsWith('blob:'); i++) await new Promise(r => setTimeout(r, 100));
+    return a.href.startsWith('blob:') && a.download.startsWith('xtab-avatar-');
+  });
+  sjekk('nedlastingslenkja er klar (blob-fil + filnamn)', nedlastbar === true);
+  const nedlastet = (async () => {
+    const dl = await page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
+    return dl ? dl.suggestedFilename() : null;
+  })();
+  await page.click('#knapp-avatar-last');
+  const filnamn = await nedlastet;
+  sjekk('nedlasting faktisk i gang', filnamn && filnamn.startsWith('xtab-avatar-'), String(filnamn));
+  await page.click('#knapp-avatar-lukk');
+  sjekk('dialogen lukkast', !(await page.locator('#dlg-avatar').isVisible()));
   await page.click('#skjerm-galleri .tilbake');
 
-  // ---------- heimatt + ledertavle ----------
+  // ---------- heimatt ----------
   sjekk('heim att etter galleri', await page.locator('#skjerm-heim').isVisible());
   const dagStatus = await page.locator('#dag-status').textContent();
   sjekk('status: fullført i dag', dagStatus.includes('Fullført'), dagStatus);
-  await page.click('#knapp-leiar');
-  sjekk('ledertavle viser meg med poeng', (await page.locator('#leiar-liste').textContent()).includes('Testblits'));
+  sjekk('ingen ledertavle-knapp att på heimen', (await page.locator('#knapp-leiar').count()) === 0);
 
   // ---------- innstillinger: brytarar, fryse, forelder ----------
   await page.click('#knapp-innstillinger');

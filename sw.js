@@ -1,8 +1,8 @@
 /* xtab — service worker. App shell, cache-first.
    KJØRELEIGE: Any asset change → bump VERSION (og halde den i tråd med
    js/version.js: cache-taggen er v<versjon>-<build>). */
-const APP_VERSION = '1.1.0';
-const BUILD = '3';
+const APP_VERSION = '1.2.0';
+const BUILD = '1';
 const CACHE = 'xtab-v' + APP_VERSION + '-' + BUILD;
 
 const ASSETS = [
@@ -18,7 +18,7 @@ const ASSETS = [
   './js/avatar.js',
   './js/scoring.js',
   './js/rng.js',
-  './js/leaderboard.js',
+
   './js/version.js',
   './img/avatars/pool.json',
   './icons/icon.svg',

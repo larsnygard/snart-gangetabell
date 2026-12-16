@@ -50,10 +50,8 @@
     </div>
     <div class="rad">
       <button class="kt" id="knapp-fritrening">🏋️ Fritrening</button>
-      <button class="kt" id="knapp-leiar">🏆 Ledertavle</button>
       <button class="kt" id="knapp-galleri">🖼️ Galleriet</button>
     </div>
-    <div class="kort mini-leiar" id="mini-leiar"></div>
   </section>
 
   <!-- SPILL -->
@@ -122,26 +120,6 @@
     </div>
   </section>
 
-  <!-- LEDERTAVLE -->
-  <section class="skjerm" id="skjerm-leiar" hidden aria-label="Ledertavle">
-    <div class="kort">
-      <div class="faner" role="tablist" aria-label="Periode">
-        <button class="fane aktiv" role="tab" aria-selected="true" data-periode="dag">I dag</button>
-        <button class="fane" role="tab" aria-selected="false" data-periode="veke">Veka</button>
-        <button class="fane" role="tab" aria-selected="false" data-periode="manad">Månaden</button>
-      </div>
-      <div id="leiar-liste" class="leiar-liste"></div>
-      <h3>Vener</h3>
-      <p class="lemning">Legg til vener med kallenamn og skriv inn dagleg poengsum deira. Berre kallenamn — ingen personlege data. Poeng per oppgåve gjer at nivå 1 og nivå 7 kan målast mot kvarandre.</p>
-      <div class="venn-adding">
-        <input id="venn-navn" maxlength="14" placeholder="Kallenamn" aria-label="Namn på ny venn">
-        <button id="knapp-venn-tilsett" class="lite">Legg til</button>
-      </div>
-      <div id="venn-liste"></div>
-      <button class="tilbake" data-att="heim">← Heim</button>
-    </div>
-  </section>
-
   <!-- INNSTILLINGER -->
   <section class="skjerm" id="skjerm-innstillinger" hidden aria-label="Innstillinger">
     <div class="kort">
@@ -197,10 +175,22 @@
   </div>
 </dialog>
 
+<dialog id="dlg-avatar">
+  <div class="kort avatar-modal">
+    <img id="dlg-avatar-bilete" alt="Avatar i full storleik">
+    <div class="rad" style="margin-top:.6rem">
+      <a class="cta" id="knapp-avatar-last" download="avatar.jpg" href="#">⬇️ Last ned avataren</a>
+    </div>
+    <div class="rad" style="margin-top:.4rem">
+      <button class="lite" id="knapp-avatar-lukk">← Attende</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="dlg-nullstill">
   <div class="kort">
     <h2>Nullstille alt?</h2>
-    <p>Poeng, rekkjer, nivå, avatar-samling, vener og mastery forsvinn. Du kan ikkje angre.</p>
+    <p>Poeng, rekkjer, nivå, avatar-samling og mastery forsvinn. Du kan ikkje angre.</p>
     <div class="rad">
       <button id="knapp-nullstill-ja" class="fare">Ja, nullstill</button>
       <button id="knapp-nullstill-nei" class="lite">Avbryt</button>

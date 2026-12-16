@@ -105,10 +105,14 @@ sjekk('«=»-knappen svarer li', slåKnappar.some(([g, s]) => g === '=' && s ===
 sjekk('reducert-rørsle i CSS', /prefers-reduced-motion/.test(les('css/style.css')));
 sjekk('ingen raud feilfarge i CSS', !/#e\d{2}[a-f0-9]{3}\b/i.test(les('css/style.css').match(/--feil:[^;]+/)?.[0] || ''));
 
+sjekk('ingen ledertavle att i HTML/JS', !/ledartavle|Ledertavle|skjerm-leiar|leaderboard/.test(html) && !/ledertavle/.test(les('js/main.js')));
+sjekk('galleribrikker er klikkbare (tabindex + role)', /tabindex="0" role="button"/.test(les('js/main.js')));
+sjekk('avatar-dialog med nedlastingslenkje finst', /<dialog id="dlg-avatar">/.test(html) && /id="knapp-avatar-last" download/.test(html));
+sjekk('openAvatarModal: showModal + blob-nedlasting', /showModal\(\)/.test(les('js/main.js')) && /URL\.createObjectURL/.test(les('js/main.js')));
+
 // ---------- kjerne-logikk (modulane, reine ES-funksjonar) ----------
 const { dagligSett, frittSett } = await import(join(ROT, 'js/tasks.js'));
 const { poengForSvar, erKorrekt, takPoeng } = await import(join(ROT, 'js/scoring.js'));
-const { ledertavle } = await import(join(ROT, 'js/leaderboard.js'));
 
 const a = dagligSett('2026-12-15', 10), b = dagligSett('2026-12-15', 10), c = dagligSett('2026-12-16', 10);
 sjekk('dagssett er deterministisk (same dato, 2 køyringar)', JSON.stringify(a) === JSON.stringify(b));

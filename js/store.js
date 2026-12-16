@@ -7,7 +7,6 @@ const NOKLAR = {
   daglege: PREFKS + 'daglege',
   streak: PREFKS + 'streak',
   mastery: PREFKS + 'mastery',
-  leiar: PREFKS + 'leiar',
   avatarer: PREFKS + 'avatarer',
 };
 
@@ -149,9 +148,6 @@ export function oppdaterMastery(oppgave, korrekt, svartMs) {
   }
   skriv(NOKLAR.mastery, m);
 }
-
-export function getVenner() { return les(NOKLAR.leiar + ':venner', []); }
-export function settVenner(v) { skriv(NOKLAR.leiar + ':venner', v); }
 
 export function nullstillAlleData() {
   for (const n of Object.values(NOKLAR)) localStorage.removeItem(n);
