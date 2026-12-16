@@ -73,8 +73,8 @@ export function flyPoeng(tekst, x, y) {
 // ---------- Talltastatur ----------
 export function lagTallfelt(felt, onEndring) {
   felt.innerHTML = '';
-  // Standard talltastatur (som telefon og kassaapparat): 1 2 3 / 4 5 6 / 7 8 9 / × 0 ⌫
-  const taster = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'gange', '0', 'slett'];
+  // Standard talltastatur (som telefon og kassaapparat): 1 2 3 / 4 5 6 / 7 8 9 / ⌫ 0 ×
+  const taster = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'slett', '0', 'gange'];
   for (const t of taster) {
     const b = document.createElement('button');
     b.type = 'button';

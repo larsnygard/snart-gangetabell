@@ -280,7 +280,6 @@ dialog .kort { box-shadow: none; }
   * { animation: none !important; transition: none !important; }
 }
 @media (min-width: 700px) {
-  .tallfelt { grid-template-columns: repeat(4, 1fr); max-width: 420px; margin: 0 auto; }
   .skjerm-spill { max-width: 480px; margin: 0 auto; width: 100%; }
 }
 /* Laga skjermen (iPhone SE-groper): heile spel-VM utan scroll */
@@ -292,5 +291,5 @@ dialog .kort { box-shadow: none; }
   .svarfelt { min-height: 44px; }
   .tilbakemelding { font-size: .95rem; }
   .klargjering { gap: .4rem; }
-  .tallfelt { gap: .35rem; grid-template-columns: repeat(4, 1fr); }
+  .tallfelt { gap: .35rem; }
 }
