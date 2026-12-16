@@ -158,7 +158,7 @@ sjekk('pool = 256 avatarar — tilsvarande 8+ år med daglege premiar', poolMan.
 
 // ---------- talltastatur ----------
 const uiKjelde = les('js/ui.js');
-sjekk('talltastaturen er standard 3×3 + ⌫ 0 × på botnen', /'1',\s*'2',\s*'3',\s*'4',\s*'5',\s*'6',\s*'7',\s*'8',\s*'9',\s*'slett',\s*'0',\s*'gange'/.test(uiKjelde));
+sjekk('talltastaturen er standard 3×3 + × 0 ⌫ på botnen', /'1',\s*'2',\s*'3',\s*'4',\s*'5',\s*'6',\s*'7',\s*'8',\s*'9',\s*'gange',\s*'0',\s*'slett'/.test(uiKjelde));
 sjekk('tallfeltet er ALLTID 3 kolonner (ikkje 4×3)', !/tallfelt[^}]*repeat\(4/.test(les('css/style.css')));
 sjekk('ingje ✓-tast ("tok") att i nokon fil', !/'tok'/.test(uiKjelde) && !/data-tast="tok"/.test(html));
 sjekk('× er gangeteikn på tasten', /'gange' \? '×'/.test(uiKjelde));
