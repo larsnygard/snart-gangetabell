@@ -1,4 +1,5 @@
 // Små UI-hjelparar: skjermar, toast, tall-tastatur, lyd, vibrasjon, animasjonar.
+import { t, intlLokale } from './i18n.js';
 
 const $ = id => document.getElementById(id);
 
@@ -75,14 +76,14 @@ export function lagTallfelt(felt, onEndring) {
   felt.innerHTML = '';
   // Standard talltastatur (som telefon og kassaapparat): 1 2 3 / 4 5 6 / 7 8 9 / × 0 ⌫
   const taster = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'gange', '0', 'slett'];
-  for (const t of taster) {
+  for (const tast of taster) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'tast' + (t === 'slett' ? ' slett' : t === 'gange' ? ' gange' : '');
-    b.textContent = t === 'slett' ? '⌫' : t === 'gange' ? '×' : t;
+    b.className = 'tast' + (tast === 'slett' ? ' slett' : tast === 'gange' ? ' gange' : '');
+    b.textContent = tast === 'slett' ? '⌫' : tast === 'gange' ? '×' : tast;
     b.setAttribute('aria-label',
-      t === 'slett' ? 'Slett siffer' : t === 'gange' ? 'Gangteikn — skil dei to faktorane i svaret' : t);
-    b.addEventListener('click', () => onEndring(t));
+      tast === 'slett' ? t('tast.slett') : tast === 'gange' ? t('tast.gange') : tast);
+    b.addEventListener('click', () => onEndring(tast));
     felt.appendChild(b);
   }
 }
@@ -93,7 +94,7 @@ export function prikkeHtml(grupper, per, marker = null) {
   // teljaren i aria-label og forklaringa seier det fulle talet.
   const g = Math.min(grupper, 6), p = Math.min(per, 10);
   const visde = grupper > 6 ? ' …' : '';
-  let ut = '<div class="prikker" aria-label="' + `${grupper} grupper med ${per} prikker` + '">';
+  let ut = '<div class="prikker" aria-label="' + t('prikker.aria', { g: grupper, p: per }) + '">';
   for (let i = 0; i < g; i++) {
     ut += `<div class="grp${marker !== null && i === g - 1 ? ' marker' : ''}" style="grid-template-columns:repeat(${Math.min(p, 5)},8px)">`;
     for (let j = 0; j < p; j++) ut += '<div class="prikk"></div>';
@@ -105,11 +106,11 @@ export function prikkeHtml(grupper, per, marker = null) {
 
 export function datoNorsk(dato) {
   const d = new Date(dato + 'T12:00:00');
-  return d.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' });
+  return d.toLocaleDateString(intlLokale(), { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 export function formaterTid(ms) {
   const s = Math.round(ms / 1000);
   const m = Math.floor(s / 60);
-  return m > 0 ? `${m} min ${String(s % 60).padStart(2, '0')} sek` : `${s} sek`;
+  return m > 0 ? `${m} ${t('klokke.min')} ${String(s % 60).padStart(2, '0')} ${t('klokke.sek')}` : `${s} ${t('klokke.sek')}`;
 }

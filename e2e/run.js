@@ -16,7 +16,7 @@ const sjekk = (namn, sann, detalj = '') => {
   const browser = await chromium.launch({
     executablePath: process.env.PW_CHROMIUM || undefined,
   });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, acceptDownloads: true });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, acceptDownloads: true, locale: 'nn' });
   const page = await ctx.newPage();
 
   const feiler = [];

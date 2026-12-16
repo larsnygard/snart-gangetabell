@@ -26,19 +26,12 @@ const PRODUKTER_FLERE_PAR = (() => {
 })();
 
 // Pedagogiske strategitips for spesifikke faktum.
+// Strategitips som omsetjingsnøkkel + parametrar — teksten blir renderd i språket.
 function tipsFor(a, b) {
-  if (a === 9 || b === 9) {
-    const anna = a === 9 ? b : a;
-    return `9 × ${anna} er 10 × ${anna} − ${anna} = ${10 * anna} − ${anna} = ${9 * anna}`;
-  }
-  if (a === 8 || b === 8) {
-    const anna = a === 8 ? b : a;
-    return `8 × ${anna} er dobbelt av 4 × ${anna}: ${4 * anna} + ${4 * anna} = ${8 * anna}`;
-  }
-  if (a === 6 || b === 6) {
-    const anna = a === 6 ? b : a;
-    return `6 × ${anna} er 3 × ${anna} og enda ei 3 × ${anna}: ${3 * anna} + ${3 * anna} = ${6 * anna}`;
-  }
+  const anna = (a === 9 || a === 8 || a === 6) ? b : a;
+  if (a === 9 || b === 9) return { k: 'tips.ni', p: { a: anna, t: 10 * anna, p: 9 * anna } };
+  if (a === 8 || b === 8) return { k: 'tips.atte', p: { a: anna, f: 4 * anna, p: 8 * anna } };
+  if (a === 6 || b === 6) return { k: 'tips.seks', p: { a: anna, f: 3 * anna, p: 6 * anna } };
   return null;
 }
 
@@ -47,7 +40,7 @@ function direktOppgave(rng, pair) {
   return {
     type: 'direkte', a, b, produkt: a * b,
     svar: String(a * b),
-    forklaring: `${a} grupper med ${b} prikker til saman er ${a * b}`,
+    forklaring: { k: 'forklar.direkte', p: { a, b, p: a * b } },
     prikker: { grupper: a, per: b },
     tips: tipsFor(a, b),
   };
@@ -59,8 +52,8 @@ function manglendeFaktor(rng, a, b, side) {
     type: 'manglende', side, a, b, produkt: p,
     svar: side === 'hoyre' ? String(b) : String(a),
     forklaring: side === 'hoyre'
-      ? `${a} × ${b} = ${p}, så det manglande talet er ${b}`
-      : `${a} × ${b} = ${p}, så det manglande talet er ${a}`,
+      ? { k: 'forklar.mangh', p: { a, b, p } }
+      : { k: 'forklar.mangv', p: { a, b, p } },
     prikker: { grupper: a, per: b, marker: side === 'hoyre' ? b : a },
     tips: tipsFor(a, b),
   };
@@ -73,7 +66,7 @@ function produktOppgave(rng, entry) {
     type: 'produkt', a, b, produkt: p, gyldigePar: par,
     svar: `${a} · ${b}`,
     svarPar: par.map(([x, y]) => [x, y]),
-    forklaring: par.map(([x, y]) => `${x} × ${y} = ${p}`).join('   '),
+    forklaring: { tekst: par.map(([x, y]) => `${x} × ${y} = ${p}`).join('   ') },
     tips: null,
   };
 }
@@ -87,7 +80,7 @@ function sammenligningOppgave(rng) {
   return {
     type: 'sammenligning', a, b, c, d, venstre, hoyre,
     svar,
-    forklaring: `${a} × ${b} = ${venstre}   ${c} × ${d} = ${hoyre}`,
+    forklaring: { k: 'forklar.samn', p: { a, b, v: venstre, c, d, h: hoyre } },
     tips: null,
   };
 }
@@ -101,7 +94,7 @@ function rekkeFolgeOppgave(rng) {
   return {
     type: 'rekke', n, ledd,
     svar: String(svaret),
-    forklaring: `Vi teljer i ${n}-vis: ${ledd.join(', ')}, ${svaret}`,
+    forklaring: { k: 'forklar.rekke', p: { n, ledd: ledd.join(', '), s: svaret } },
     tips: null,
   };
 }

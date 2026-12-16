@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="nb">
+<html lang="nn">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>xtab — dagleg gangetabell-trenning</title>
+<title data-i18n="meta.title">xtab — dagleg gangetabell-trenning</title>
 <meta name="description" content="Lær gangetabellen (1–10) med daglege utfordringar, nivåsystem og avatar-samling. Heilt utan nett, ingen personlege data.">
 <meta name="theme-color" content="#2f6fed">
 <link rel="manifest" href="manifest.json">
@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<a class="hopp-til" href="#hoved">Hopp til hovudinnhald</a>
+<a class="hopp-til" href="#hoved" data-i18n="a11y.hopp">Hopp til hovudinnhald</a>
 
 <header class="topp">
   <div class="merke" aria-hidden="true">⚡</div>
@@ -23,133 +23,142 @@
     <span class="navn">xtab</span>
     <span class="dato" id="dato-label"></span>
   </div>
-  <button class="niva-boks" id="niva-boks" aria-label="Nivået ditt — trykk for å sjå kravet">
-    <span class="niva-merke">NIVÅ</span>
+  <button class="niva-boks" id="niva-boks" data-i18n-aria="topp.niva.aria" aria-label="Nivået ditt — trykk for å sjå kravet">
+    <span class="niva-merke" data-i18n="topp.niva">NIVÅ</span>
     <span class="niva-tal" id="niva-tal">1</span>
   </button>
-  <div class="streak-boks" id="streak-boks" aria-label="Rekkje med dagar">
+  <div class="streak-boks" id="streak-boks" data-i18n-aria="topp.rekke.aria" aria-label="Rekkje med dagar">
     <span class="flamme" id="flamme" aria-hidden="true">🔥</span>
     <span class="streak-tal" id="streak-tal">0</span>
   </div>
-  <button class="tenn" id="knapp-innstillinger" aria-label="Innstillinger">⚙️</button>
+  <button class="tenn" id="knapp-innstillinger" data-i18n-aria="inn.aria" aria-label="Innstillingar">⚙️</button>
 </header>
 
 <main id="hoved">
 
   <!-- HEIM -->
-  <section class="skjerm" id="skjerm-heim" aria-label="Heim">
+  <section class="skjerm" id="skjerm-heim" data-i18n-aria="heim.aria" aria-label="Heim">
     <div class="kort dag-kort">
       <div class="dag-topp">
-        <span class="dag-merke">Dagens utfordring · nivå <b id="dag-niva">1</b></span>
+        <span class="dag-merke"><span data-i18n="heim.merke">Dagens utfordring · nivå</span> <b id="dag-niva">1</b></span>
         <span class="dag-status" id="dag-status"></span>
       </div>
       <div class="dag-poeng" id="dag-poeng" aria-live="polite"></div>
       <div class="dag-krav" id="dag-krav"></div>
-      <button class="cta" id="knapp-start-dag">▶ Start dagens oppdrag</button>
+      <button class="cta" id="knapp-start-dag" data-i18n="heim.start">▶ Start dagens oppdrag</button>
       <div class="nedtelling" id="nedtelling" aria-live="off"></div>
     </div>
     <div class="rad">
-      <button class="kt" id="knapp-fritrening">🏋️ Fritrening</button>
-      <button class="kt" id="knapp-galleri">🖼️ Galleriet</button>
+      <button class="kt" id="knapp-fritrening" data-i18n="heim.fritt">🏋️ Fritrening</button>
+      <button class="kt" id="knapp-galleri" data-i18n="heim.galleri">🖼️ Galleriet</button>
     </div>
   </section>
 
   <!-- SPILL -->
-  <section class="skjerm skjerm-spill" id="skjerm-spill" hidden aria-label="Spel">
+  <section class="skjerm skjerm-spill" id="skjerm-spill" hidden data-i18n-aria="spill.aria" aria-label="Spel">
     <div class="spill-topp">
       <span class="framsteg" id="framsteg">1 / 10</span>
       <span class="poeng-vis" id="spill-poeng" aria-live="polite">0 p</span>
-      <span class="rekke-vis" id="spill-rekke" aria-label="Riktige på rad"></span>
-      <button class="tenn" id="knapp-avbryt" aria-label="Avbryt økta">✕</button>
+      <span class="rekke-vis" id="spill-rekke" data-i18n-aria="spill.rekke.aria" aria-label="Riktige på rad"></span>
+      <button class="tenn" id="knapp-avbryt" data-i18n-aria="spill.avbryt.aria" aria-label="Avbryt økta">✕</button>
     </div>
     <div class="tidsbar-omramme" aria-hidden="true"><div class="tidsbar" id="tidsbar"></div></div>
     <div class="oppgave" id="oppgave" aria-live="polite"></div>
-    <div class="svarfelt" id="svarfelt" aria-label="Svaret ditt"></div>
+    <div class="svarfelt" id="svarfelt" data-i18n-aria="spill.svarfelt.aria" aria-label="Svaret ditt"></div>
     <div class="sammenlikning" id="sammenlikning" hidden>
-      <button class="slå-velg" data-svar="h" aria-label="Venstre side er minst — høgre side er størst">&lt;</button>
-      <button class="slå-velg" data-svar="li" aria-label="Like store">=</button>
-      <button class="slå-velg" data-svar="v" aria-label="Venstre side er størst">&gt;</button>
+      <button class="slå-velg" data-svar="h" data-i18n-aria="spill.cmp.h.aria" aria-label="Venstre side er minst — høgre side er størst">&lt;</button>
+      <button class="slå-velg" data-svar="li" data-i18n-aria="spill.cmp.li.aria" aria-label="Like store">=</button>
+      <button class="slå-velg" data-svar="v" data-i18n-aria="spill.cmp.v.aria" aria-label="Venstre side er størst">&gt;</button>
     </div>
     <div class="tilbakemelding" id="tilbakemelding" role="status" aria-live="assertive"></div>
     <div class="klargjering" id="klargjoring">
-      <div class="tallfelt" id="tallfelt" role="grid" aria-label="Talltastatur"></div>
-      <button class="svar-knapp" id="knapp-svar">Svar</button>
+      <div class="tallfelt" id="tallfelt" role="grid" data-i18n-aria="spill.tall.aria" aria-label="Talltastatur"></div>
+      <button class="svar-knapp" id="knapp-svar" data-i18n="spill.svar">Svar</button>
     </div>
   </section>
 
   <!-- RESULTAT -->
-  <section class="skjerm" id="skjerm-resultat" hidden aria-label="Resultat">
+  <section class="skjerm" id="skjerm-resultat" hidden data-i18n-aria="res.aria" aria-label="Resultat">
     <div class="kort resultat-kort" id="resultat-kort"></div>
   </section>
 
   <!-- GALLERI -->
-  <section class="skjerm" id="skjerm-galleri" hidden aria-label="Avatar-galleri">
+  <section class="skjerm" id="skjerm-galleri" hidden data-i18n-aria="galleri.aria" aria-label="Avatar-galleri">
     <div class="kort">
-      <h2>🖼️ Galleriet ditt</h2>
-      <p class="lemning">Kvar dag du fullfører dagssettet, får du ein ny avatar. Samla alle <b id="galleri-alle">256</b>!</p>
+      <h2 data-i18n="galleri.tittel">🖼️ Galleriet ditt</h2>
+      <p class="lemning"><span data-i18n="galleri.ledd">Kvar dag du fullfører dagssettet, får du ein ny avatar. Samla alle</span> <b id="galleri-alle">256</b>!</p>
       <div class="galleri-radd">
         <div class="galleri-nyboks" id="galleri-nyboks" hidden></div>
         <div class="galleri-teljar" id="galleri-teljar"></div>
       </div>
       <div class="galleri" id="galleri-rutenett"></div>
-      <button class="tilbake" data-att="heim">← Heim</button>
+      <button class="tilbake" data-att="heim" data-i18n="att.heim">← Heim</button>
     </div>
   </section>
 
-  <!-- FRITREININGSOPPSETT -->
-  <section class="skjerm" id="skjerm-fritt-oppsett" hidden aria-label="Fritrening">
+  <!-- FRITTRENNING -->
+  <section class="skjerm" id="skjerm-fritt-oppsett" hidden data-i18n-aria="fritt.aria" aria-label="Fritrening">
     <div class="kort">
-      <h2>🏋️ Fritrening</h2>
-      <p class="lemning">Øv i ditt eige tempo — ingen poeng, ingen press. Vi legg vekt på det du treng øve på.</p>
+      <h2 data-i18n="fritt.tittel">🏋️ Fritrening</h2>
+      <p class="lemning" data-i18n="fritt.ledd">Øv i ditt eige tempo — ingen poeng, ingen press. Vi legg vekt på det du trengjer å øve på.</p>
       <label class="felt">
-        <span>Kva tabell?</span>
-        <select id="fritt-tabell" aria-label="Vel tabell">
-          <option value="blande" selected>Blande (1–10)</option>
+        <span data-i18n="fritt.tabell">Kva tabell?</span>
+        <select id="fritt-tabell" data-i18n-aria="fritt.tabell.aria" aria-label="Velj tabell">
+          <option value="blande" data-i18n="fritt.blande" selected>Blande (1–10)</option>
         </select>
       </label>
       <label class="felt">
-        <span>Kor mange oppgåver?</span>
-        <select id="fritt-antall" aria-label="Vel tal oppgåver">
+        <span data-i18n="fritt.antall">Kor mange oppgåver?</span>
+        <select id="fritt-antall" data-i18n-aria="fritt.antall.aria" aria-label="Velj tal på oppgåver">
           <option value="10">10</option>
           <option value="20" selected>20</option>
           <option value="30">30</option>
         </select>
       </label>
-      <button class="cta" id="knapp-start-fritt">▶ Begynn</button>
-      <button class="tilbake" data-att="heim">← Heim</button>
+      <button class="cta" id="knapp-start-fritt" data-i18n="fritt.start">▶ Begynn</button>
+      <button class="tilbake" data-att="heim" data-i18n="att.heim">← Heim</button>
     </div>
   </section>
 
-  <!-- INNSTILLINGER -->
-  <section class="skjerm" id="skjerm-innstillinger" hidden aria-label="Innstillinger">
+  <!-- INNSTILLINGAR -->
+  <section class="skjerm" id="skjerm-innstillinger" hidden data-i18n-aria="inn.aria" aria-label="Innstillingar">
     <div class="kort">
-      <h2>⚙️ Innstillinger</h2>
+      <h2 data-i18n="inn.tittel">⚙️ Innstillingar</h2>
       <label class="felt">
-        <span>Kallenamn</span>
+        <span data-i18n="inn.lang">Språk</span>
+        <select id="inn-språk" data-i18n-aria="lang.aria" aria-label="Språk">
+          <option value="nn">nynorsk</option>
+          <option value="nb">bokmål</option>
+          <option value="se">davvisámegiella</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <label class="felt">
+        <span data-i18n="inn.kallenamn">Kallenamn</span>
         <div class="navn-rad">
-          <input id="inn-navn" maxlength="14" placeholder="Kallenamn" aria-label="Kallenamn">
-          <button id="knapp-nytt-navn" class="lite" title="Lag eit nytt kallenamn">🎲</button>
+          <input id="inn-navn" maxlength="14" data-i18n-placeholder="inn.kallenamn.ph" placeholder="Kallenamn" data-i18n-aria="inn.kallenamn.aria" aria-label="Kallenamn">
+          <button id="knapp-nytt-navn" class="lite" data-i18n-title="inn.terning.title" title="Lag eit nytt kallenamn">🎲</button>
         </div>
       </label>
-      <label class="brytar"><input type="checkbox" id="inn-lyd"><span>🔊 Lyd</span></label>
-      <label class="brytar"><input type="checkbox" id="inn-vibrasjon"><span>📳 Vibrasjon</span></label>
+      <label class="brytar"><input type="checkbox" id="inn-lyd"><span data-i18n="inn.lyd">🔊 Lyd</span></label>
+      <label class="brytar"><input type="checkbox" id="inn-vibrasjon"><span data-i18n="inn.vibrasjon">📳 Vibrasjon</span></label>
       <div class="niva-boks-inn">
-        <h3>🎚️ Nivå</h3>
+        <h3 data-i18n="inn.niva">🎚️ Nivå</h3>
         <div id="niva-forklaring"></div>
       </div>
       <div class="fryse-boks">
-        <h3>❄️ Fryse rekkja</h3>
-        <p class="lemning">Éin fryse i veka: ta han i bruk no, så døyr ikkje rekkja sjølv om du går glipp av morgondagen.</p>
+        <h3 data-i18n="inn.fryse">❄️ Fryse rekkja</h3>
+        <p class="lemning" data-i18n="inn.fryse.ledd">Éin fryse i veka: ta han i bruk no, så døyr ikkje rekkja sjølv om du går glipp av morgondagen.</p>
         <div id="fryse-status"></div>
-        <button id="knapp-fryse" class="lite">Bruk frysen</button>
+        <button id="knapp-fryse" class="lite" data-i18n="inn.fryse.bruk">Bruk frysen</button>
       </div>
       <div class="forelder-boks">
-        <h3>👪 Foreldrevising</h3>
+        <h3 data-i18n="inn.forelder">👪 Foreldrevising</h3>
         <div id="forelder-vising"></div>
       </div>
-      <button id="knapp-nullstill" class="fare">Nullstill alle data</button>
+      <button id="knapp-nullstill" class="fare" data-i18n="inn.nullstill">Nullstill alle data</button>
       <div class="versjons" id="versjonsfot"></div>
-      <button class="tilbake" data-att="heim">← Heim</button>
+      <button class="tilbake" data-att="heim" data-i18n="att.heim">← Heim</button>
     </div>
   </section>
 
@@ -161,39 +170,39 @@
 <!-- Velkomstmelding ved fyrste opning -->
 <dialog id="dlg-velkom">
   <div class="kort">
-    <h2>👋 Velkommen til xtab!</h2>
-    <p class="lemning">Kvar dag får du ein gangetabell-pakke på ca 3 minutt. Klargjer du han i snitt under 20 sekund per oppgåve, stig du til neste nivå — med fleire oppgåver og kortare tenketid. Kvart fullført dagssett gir ein ny avatar til galleriet ditt!</p>
+    <h2 data-i18n="velk.tittel">👋 Velkommen til xtab!</h2>
+    <p class="lemning" data-i18n="velk.ledd">Kvar dag får du ein gangetabell-pakke på ca 3 minutt. Klargjer du han i snitt under 20 sekund per oppgåve, stig du til neste nivå — med fleire oppgåver og kortare tenketid. Kvart fullført dagssett gir ein ny avatar til galleriet ditt!</p>
     <label class="felt">
-      <span>Kallenamn ditt</span>
+      <span data-i18n="velk.navn">Kallenamn ditt</span>
       <div class="navn-rad">
-        <input id="velk-navn" maxlength="14" placeholder="t.d. Blits42" aria-label="Kallenamn">
-        <button id="knapp-velk-forslag" class="lite" title="Få eit kallenamn">🎲</button>
+        <input id="velk-navn" maxlength="14" data-i18n-placeholder="velk.navn.ph" placeholder="t.d. Blits42" data-i18n-aria="velk.navn.aria" aria-label="Kallenamn">
+        <button id="knapp-velk-forslag" class="lite" data-i18n-title="velk.terning.title" title="Få eit kallenamn">🎲</button>
       </div>
     </label>
-    <p class="privat">🔒 Alt lagrast berre på eininga di. Ingen personlege data sender nokon stad.</p>
-    <button class="cta" id="knapp-velk-start">Kos deg! 🚀</button>
+    <p class="privat" data-i18n="velk.privat">🔒 Alt lagrast berre på eininga di. Ingen personlege data går nokon stad.</p>
+    <button class="cta" id="knapp-velk-start" data-i18n="velk.start">Kos deg! 🚀</button>
   </div>
 </dialog>
 
 <dialog id="dlg-avatar">
   <div class="kort avatar-modal">
-    <img id="dlg-avatar-bilete" alt="Avatar i full storleik">
+    <img id="dlg-avatar-bilete" data-i18n-alt="avatar.alt" alt="Avatar i full storleik">
     <div class="rad" style="margin-top:.6rem">
-      <a class="cta" id="knapp-avatar-last" download="avatar.jpg" href="#">⬇️ Last ned avataren</a>
+      <a class="cta" id="knapp-avatar-last" download="avatar.jpg" href="#" data-i18n="avatar.last">⬇️ Last ned avataren</a>
     </div>
     <div class="rad" style="margin-top:.4rem">
-      <button class="lite" id="knapp-avatar-lukk">← Attende</button>
+      <button class="lite" id="knapp-avatar-lukk" data-i18n="avatar.lukk">← Attende</button>
     </div>
   </div>
 </dialog>
 
 <dialog id="dlg-nullstill">
   <div class="kort">
-    <h2>Nullstille alt?</h2>
-    <p>Poeng, rekkjer, nivå, avatar-samling og mastery forsvinn. Du kan ikkje angre.</p>
+    <h2 data-i18n="nullstill.tittel">Nullstille alt?</h2>
+    <p data-i18n="nullstill.ledd">Poeng, rekkjer, nivå, avatar-samling og meistring forsvinn. Du kan ikkje angre.</p>
     <div class="rad">
-      <button id="knapp-nullstill-ja" class="fare">Ja, nullstill</button>
-      <button id="knapp-nullstill-nei" class="lite">Avbryt</button>
+      <button id="knapp-nullstill-ja" class="fare" data-i18n="nullstill.ja">Ja, nullstill</button>
+      <button id="knapp-nullstill-nei" class="lite" data-i18n="nullstill.nei">Avbryt</button>
     </div>
   </div>
 </dialog>

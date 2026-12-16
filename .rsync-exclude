@@ -7,3 +7,4 @@ tools/
 node_modules/
 README.md
 LICENSE
+.sletta-*/

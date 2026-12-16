@@ -98,11 +98,11 @@ export function ukenr(dato) {
 export function brukFryse() {
   const s = getStreak();
   const iKveld = dagensDato(0), ga = dagensDato(-1);
-  if (s.freezeActive) return { ok: false, grunn: 'Du har allereie ein fryse aktiv i dag.' };
-  if (s.freezes < 1) return { ok: false, grunn: 'Du har brukt frysen din denne veka. Ny fryse på mandag.' };
-  if (s.current < 2) return { ok: false, grunn: 'Fryse trengst først når rekkja di er på 2 dagar eller meir.' };
+  if (s.freezeActive) return { ok: false, grunn: 'fryse.aktiv' };
+  if (s.freezes < 1) return { ok: false, grunn: 'fryse.brukt' };
+  if (s.current < 2) return { ok: false, grunn: 'fryse.laag' };
   if (s.lastCompleted !== iKveld && s.lastCompleted !== ga) {
-    return { ok: false, grunn: 'Frysen trengst medan rekkja di er i live.' };
+    return { ok: false, grunn: 'fryse.daud' };
   }
   s.freezes -= 1;
   s.freezeActive = true;

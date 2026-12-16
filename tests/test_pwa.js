@@ -92,7 +92,25 @@ const tagg = (sw.match(/CACHE\s*=\s*'xtab-v'\s*\+\s*APP_VERSION\s*\+\s*'-'\s*\+\
 sjekk('sw cache-tagg = v<versjon>-<build>', !!tagg);
 
 // ---------- språk & tilgjengelegheit ----------
-sjekk('lang="nb"', /lang="nb"/.test(html));
+sjekk('lang="nn" (standard)', /lang="nn"/.test(html));
+sjekk('språkvelgar med fire språk', /<select id="inn-språk"/.test(html) && /value="nn"/.test(html) && /value="nb"/.test(html) && /value="se"/.test(html) && /value="en"/.test(html));
+for (const k of ['nn', 'nb', 'se', 'en']) sjekk(`språkkatalog loc/${k}.json gyldig JSON`, (() => { try { JSON.parse(les(`loc/${k}.json`)); return true; } catch { return false; } })());
+// Alle data-i18n-nøklar i HTML + t()-nøklar i JS finst i nn-katalogen (grunnsporet).
+{
+  const nn = JSON.parse(les('loc/nn.json'));
+  const htmlKeys = [...html.matchAll(/data-i18n(?:-[a-z]+)?="([^"]+)"/g)].map(m => m[1]);
+  const jsKelder = ['js/main.js', 'js/ui.js'].map(les).join('\n');
+  const jsKeys = [...jsKelder.matchAll(/\bt\('([a-zøåæ.]+)'/g)].map(m => m[1]);
+  const manglar = [...new Set([...htmlKeys, ...jsKeys])].filter(k => !(k in nn));
+  sjekk('alle i18n-nøklar dekte i nn.json', manglar.length === 0, manglar.join(', '));
+  // Alle fire katalogane har same nøkelsett som nn.
+  for (const k of ['nb', 'se', 'en']) {
+    const d = JSON.parse(les(`loc/${k}.json`));
+    const a = Object.keys(nn), b = Object.keys(d);
+    const skilnad = [...a.filter(x => !(x in d)), ...b.filter(x => !(x in nn))];
+    sjekk(`${k}.json har same nøklar som nn`, skilnad.length === 0, skilnad.join(', '));
+  }
+}
 sjekk('hopp-til-lenkje', /class="hopp-til"/.test(html));
 sjekk('viewport-fit=cover', /viewport-fit=cover/.test(html));
 sjekk('aria-live på tilbakemelding', /role="status" aria-live="assertive"/.test(html));
