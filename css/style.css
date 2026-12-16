@@ -165,7 +165,35 @@ h3 { margin: 1rem 0 .3rem; font-size: 1rem; }
 }
 .tast:active { background: #e8eefb; transform: scale(.96); }
 .tast.slett { font-size: 1.3rem; }
-.tast.tok { font-size: 1.25rem; }
+.tast.gange { background: var(--blå); color: #fff; font-size: 1.75rem; }
+.tast.gange:active { background: var(--blå-mørk); }
+
+/* Nivå: topp-boks + heimen sin kravlinje + opprykksbanner */
+.niva-boks {
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  border: 0; background: none; cursor: pointer; color: var(--blekk); padding: .2rem .3rem;
+}
+.niva-merke { font-size: .55rem; font-weight: 800; letter-spacing: .08em; color: var(--demp); }
+.niva-tal { font-size: 1.15rem; font-weight: 900; color: var(--blå); font-variant-numeric: tabular-nums; }
+.dag-krav { font-size: .85rem; color: var(--demp); margin: .35rem 0 .55rem; }
+.niva-opp { background: var(--gul); color: #4d3800; }
+.niva-boks-inn { background: var(--blå); background: #eef4ff; border-radius: var(--rund); padding: .7rem .8rem; margin: .7rem 0; font-size: .9rem; }
+.niva-boks-inn h3 { margin: 0 0 .3rem; font-size: 1rem; }
+
+/* Avatar-galleri + premieshow */
+.galleri-radd { display: flex; align-items: center; gap: .8rem; margin: .5rem 0; }
+.galleri-nyboks { display: flex; align-items: center; gap: .5rem; font-weight: 800; font-size: .9rem; }
+.galleri-teljar { font-size: .95rem; }
+.galleri { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: .5rem; margin-top: .5rem; }
+.galleri-brikke { margin: 0; text-align: center; }
+.galleri-brikke img {
+  width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 14px;
+  box-shadow: var(--skugge); background: #dfe8f6;
+}
+.galleri-brikke.ny img { outline: 3px solid var(--gul); outline-offset: 2px; }
+.galleri-brikke figcaption { font-size: .62rem; color: var(--demp); margin-top: .15rem; }
+.premie { display: flex; align-items: center; gap: .8rem; background: var(--gul); background: #fff6dd; border-radius: var(--rund); padding: .6rem; margin: .6rem 0; font-weight: 800; }
+.premie-ramme img { width: 72px; height: 72px; object-fit: cover; border-radius: 14px; box-shadow: var(--skugge); }
 .svar-knapp {
   border: 0; border-radius: var(--rund); background: var(--grøn); color: #fff;
   font-size: 1.2rem; font-weight: 900; min-height: 54px; cursor: pointer;

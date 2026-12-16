@@ -8,9 +8,9 @@ export const BONUS_4S = 5;
 /**
  * Poeng for eitt svar.
  * @param {boolean} korrekt
- * @param {number} svartMs  millisekund frå oppgåva vist til svar
+ * @param {number} svartMs  millisekund frå oppgåva vist til fyrste svar
  * @param {number} streakFør  tal på riktige på rad FØR dette svaret
- * @param {boolean} omprov  om svaret kjem etter omprov (grunnpoeng, utan bonus)
+ * @param {boolean} omprov  om svaret kjem etter omprov (0 poeng — læring, ikkje racing)
  */
 export function poengForSvar(korrekt, svartMs, streakFør, omprov = false) {
   if (!korrekt) return { poeng: 0, streak: 0, bonus: { tid: 0, rekke: 0 } };
@@ -19,26 +19,32 @@ export function poengForSvar(korrekt, svartMs, streakFør, omprov = false) {
   let poeng = GRUNNPOENG;
   let tid = 0;
   let rekke = 0;
-  if (!omprov) {
-    if (svartMs <= SNIPP_2S) tid = BONUS_2S;
-    else if (svartMs <= SNIPP_4S) tid = BONUS_4S;
-    if (streak % 10 === 0) rekke = 10;
-    else if (streak % 5 === 0) rekke = 5;
-  }
+  if (svartMs <= SNIPP_2S) tid = BONUS_2S;
+  else if (svartMs <= SNIPP_4S) tid = BONUS_4S;
+  if (streak % 10 === 0) rekke = 10;
+  else if (streak % 5 === 0) rekke = 5;
   return { poeng: poeng + tid + rekke, streak, bonus: { tid, rekke } };
 }
 
-// Høgst oppnåelege poeng for 25 oppgåver (visast som tak på resultatskjermen).
-export function takPoeng(antall = 25) {
-  let sum = 0, streak = 0;
-  for (let i = 0; i < antall; i++) {
-    streak++;
+/**
+ *maksimale poengsum for eit sett med `antall` oppgåver: alle svar innom 2 s,
+ *heile rekkja utan feil. Bruka på heimen og i resultatvising.
+ */
+export function takPoeng(antall) {
+  let sum = 0;
+  for (let i = 1; i <= antall; i++) {
     sum += GRUNNPOENG + BONUS_2S;
-    if (streak % 10 === 0) sum += 10;
-    else if (streak % 5 === 0) sum += 5;
+    if (i % 10 === 0) sum += 10;
+    else if (i % 5 === 0) sum += 5;
   }
   return sum;
 }
+
+/**
+ * Poeng per oppgåve i settet — brukt for nivå-normalisert samanlikning:
+ * spelarar på ulike nivå spelar ulikt mange oppgåver.
+ */
+export function poengPerOppgave(antall) { return takPoeng(antall) / antall; }
 
 /**
  * Sjekk om svaret er rett. Produkt-typen godtek alle gyldige faktorpar 1–10.

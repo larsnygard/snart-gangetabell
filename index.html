@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Lille Gangetabell — dagleg trenings-spel</title>
-<meta name="description" content="Lær den lille gangetabellen (1–10) med daglege utfordringar, poeng, rekkjer og venneliggjar. Heilt utan nett, ingen personlege data.">
+<title>xtab — dagleg gangetabell-trenning</title>
+<meta name="description" content="Lær gangetabellen (1–10) med daglege utfordringar, nivåsystem og avatar-samling. Heilt utan nett, ingen personlege data.">
 <meta name="theme-color" content="#2f6fed">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
@@ -20,9 +20,13 @@
 <header class="topp">
   <div class="merke" aria-hidden="true">⚡</div>
   <div class="merke-tekst">
-    <span class="navn">Lille Gangetabell</span>
+    <span class="navn">xtab</span>
     <span class="dato" id="dato-label"></span>
   </div>
+  <button class="niva-boks" id="niva-boks" aria-label="Nivået ditt — trykk for å sjå kravet">
+    <span class="niva-merke">NIVÅ</span>
+    <span class="niva-tal" id="niva-tal">1</span>
+  </button>
   <div class="streak-boks" id="streak-boks" aria-label="Rekkje med dagar">
     <span class="flamme" id="flamme" aria-hidden="true">🔥</span>
     <span class="streak-tal" id="streak-tal">0</span>
@@ -36,16 +40,18 @@
   <section class="skjerm" id="skjerm-heim" aria-label="Heim">
     <div class="kort dag-kort">
       <div class="dag-topp">
-        <span class="dag-merke">Dagens utfordring</span>
+        <span class="dag-merke">Dagens utfordring · nivå <b id="dag-niva">1</b></span>
         <span class="dag-status" id="dag-status"></span>
       </div>
       <div class="dag-poeng" id="dag-poeng" aria-live="polite"></div>
+      <div class="dag-krav" id="dag-krav"></div>
       <button class="cta" id="knapp-start-dag">▶ Start dagens oppdrag</button>
       <div class="nedtelling" id="nedtelling" aria-live="off"></div>
     </div>
     <div class="rad">
       <button class="kt" id="knapp-fritrening">🏋️ Fritrening</button>
       <button class="kt" id="knapp-leiar">🏆 Ledertavle</button>
+      <button class="kt" id="knapp-galleri">🖼️ Galleriet</button>
     </div>
     <div class="kort mini-leiar" id="mini-leiar"></div>
   </section>
@@ -53,7 +59,7 @@
   <!-- SPILL -->
   <section class="skjerm skjerm-spill" id="skjerm-spill" hidden aria-label="Spel">
     <div class="spill-topp">
-      <span class="framsteg" id="framsteg">1 / 25</span>
+      <span class="framsteg" id="framsteg">1 / 10</span>
       <span class="poeng-vis" id="spill-poeng" aria-live="polite">0 p</span>
       <span class="rekke-vis" id="spill-rekke" aria-label="Riktige på rad"></span>
       <button class="tenn" id="knapp-avbryt" aria-label="Avbryt økta">✕</button>
@@ -76,6 +82,20 @@
   <!-- RESULTAT -->
   <section class="skjerm" id="skjerm-resultat" hidden aria-label="Resultat">
     <div class="kort resultat-kort" id="resultat-kort"></div>
+  </section>
+
+  <!-- GALLERI -->
+  <section class="skjerm" id="skjerm-galleri" hidden aria-label="Avatar-galleri">
+    <div class="kort">
+      <h2>🖼️ Galleriet ditt</h2>
+      <p class="lemning">Kvar dag du fullfører dagssettet, får du ein ny avatar. Samla alle <b id="galleri-alle">256</b>!</p>
+      <div class="galleri-radd">
+        <div class="galleri-nyboks" id="galleri-nyboks" hidden></div>
+        <div class="galleri-teljar" id="galleri-teljar"></div>
+      </div>
+      <div class="galleri" id="galleri-rutenett"></div>
+      <button class="tilbake" data-att="heim">← Heim</button>
+    </div>
   </section>
 
   <!-- FRITREININGSOPPSETT -->
@@ -112,7 +132,7 @@
       </div>
       <div id="leiar-liste" class="leiar-liste"></div>
       <h3>Vener</h3>
-      <p class="lemning">Legg til vener med kallenamn og skriv inn dagleg poengsum deira. Berre kallenamn — ingen personlege data.</p>
+      <p class="lemning">Legg til vener med kallenamn og skriv inn dagleg poengsum deira. Berre kallenamn — ingen personlege data. Poeng per oppgåve gjer at nivå 1 og nivå 7 kan målast mot kvarandre.</p>
       <div class="venn-adding">
         <input id="venn-navn" maxlength="14" placeholder="Kallenamn" aria-label="Namn på ny venn">
         <button id="knapp-venn-tilsett" class="lite">Legg til</button>
@@ -135,6 +155,10 @@
       </label>
       <label class="brytar"><input type="checkbox" id="inn-lyd"><span>🔊 Lyd</span></label>
       <label class="brytar"><input type="checkbox" id="inn-vibrasjon"><span>📳 Vibrasjon</span></label>
+      <div class="niva-boks-inn">
+        <h3>🎚️ Nivå</h3>
+        <div id="niva-forklaring"></div>
+      </div>
       <div class="fryse-boks">
         <h3>❄️ Fryse rekkja</h3>
         <p class="lemning">Éin fryse i veka: ta han i bruk no, så døyr ikkje rekkja sjølv om du går glipp av morgondagen.</p>
@@ -159,8 +183,8 @@
 <!-- Velkomstmelding ved fyrste opning -->
 <dialog id="dlg-velkom">
   <div class="kort">
-    <h2>👋 Velkommen!</h2>
-    <p class="lemning">Kvar dag får alle dei same 25 oppgåvene i gangetabellen. Kvifor ikkje kappast med vener om kven som er raskast?</p>
+    <h2>👋 Velkommen til xtab!</h2>
+    <p class="lemning">Kvar dag får du ein gangetabell-pakke på ca 3 minutt. Klargjer du han i snitt under 20 sekund per oppgåve, stig du til neste nivå — med fleire oppgåver og kortare tenketid. Kvart fullført dagssett gir ein ny avatar til galleriet ditt!</p>
     <label class="felt">
       <span>Kallenamn ditt</span>
       <div class="navn-rad">
@@ -176,7 +200,7 @@
 <dialog id="dlg-nullstill">
   <div class="kort">
     <h2>Nullstille alt?</h2>
-    <p>Poeng, rekkjer, vener og mastery forsvinn. Du kan ikkje angre.</p>
+    <p>Poeng, rekkjer, nivå, avatar-samling, vener og mastery forsvinn. Du kan ikkje angre.</p>
     <div class="rad">
       <button id="knapp-nullstill-ja" class="fare">Ja, nullstill</button>
       <button id="knapp-nullstill-nei" class="lite">Avbryt</button>

@@ -73,13 +73,15 @@ export function flyPoeng(tekst, x, y) {
 // ---------- Talltastatur ----------
 export function lagTallfelt(felt, onEndring) {
   felt.innerHTML = '';
-  const taster = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'slett', '0', 'tok'];
+  // Standard talltastatur (som telefon og kassaapparat): 1 2 3 / 4 5 6 / 7 8 9 / × 0 ⌫
+  const taster = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'gange', '0', 'slett'];
   for (const t of taster) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'tast' + (t === 'slett' ? ' slett' : t === 'tok' ? ' tok' : '');
-    b.textContent = t === 'slett' ? '⌫' : t === 'tok' ? '✓' : t;
-    b.setAttribute('aria-label', t === 'slett' ? 'Slett siffer' : t === 'tok' ? 'Lagre svaret' : t);
+    b.className = 'tast' + (t === 'slett' ? ' slett' : t === 'gange' ? ' gange' : '');
+    b.textContent = t === 'slett' ? '⌫' : t === 'gange' ? '×' : t;
+    b.setAttribute('aria-label',
+      t === 'slett' ? 'Slett siffer' : t === 'gange' ? 'Gangteikn — skil dei to faktorane i svaret' : t);
     b.addEventListener('click', () => onEndring(t));
     felt.appendChild(b);
   }

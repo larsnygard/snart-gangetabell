@@ -21,11 +21,12 @@ const sjekk = (namn, sann, detalj = '') => {
 
   const feiler = [];
   page.on('pageerror', e => feiler.push('pageerror: ' + e.message));
-  page.on('console', m => { if (m.type() === 'error') feiler.push('console: ' + m.text()); });
+  page.on('console', m => { if (m.type() === 'error') feiler.push('console: ' + m.text() + ' @ ' + (m.location() && m.location().url)); });
+  page.on('response', r => { if (r.status() === 404) console.log('  (404: ' + r.url() + ')'); });
 
   // ---------- opning + velkomst ----------
   await page.goto(URL, { waitUntil: 'networkidle' });
-  sjekk('tittelen render', (await page.title()).includes('Lille Gangetabell'));
+  sjekk('tittelen render', (await page.title()).includes('xtab'));
   sjekk('velkomstdialogen kjem ved fyrste opning', await page.locator('#dlg-velkom').isVisible());
 
   const cdp = await ctx.newCDPSession(page);
@@ -56,7 +57,7 @@ const sjekk = (namn, sann, detalj = '') => {
     return out;
   });
   const cacheNamn = Object.keys(cacheInfo)[0] || '';
-  sjekk('cache har namn gangetabell-v…', /^gangetabell-v\d/.test(cacheNamn), cacheNamn);
+  sjekk('cache har namn xtab-v…', /^xtab-v\d/.test(cacheNamn), cacheNamn);
   sjekk('cache har ≥17 element', (cacheInfo[cacheNamn] || 0) >= 17, JSON.stringify(cacheInfo));
   for (const a of ['./index.html', './js/main.js', './css/style.css', './manifest.json', './icons/icon-512.png']) {
     const treft = await page.evaluate(async (a) => {
@@ -70,7 +71,7 @@ const sjekk = (namn, sann, detalj = '') => {
   await page.click('#knapp-start-dag');
   sjekk('spillskjerm', await page.locator('#skjerm-spill').isVisible());
   const framstegFyrst = await page.locator('#framsteg').textContent();
-  sjekk('framsteg 1/25', framstegFyrst.trim() === '1 / 25', framstegFyrst);
+  sjekk('framsteg 1/10 (nivå 1)', framstegFyrst.trim() === '1 / 10', framstegFyrst);
 
   // Spel heile økta: les oppgåva, svar rett via talltastaturen.
   const løyp = await page.evaluate(async () => {
@@ -130,7 +131,7 @@ const sjekk = (namn, sann, detalj = '') => {
           document.getElementById('svarfelt').classList.remove('tom');
           if (s2.t === 'par') {
             for (const d of String(s2.v[0])) tast(d);
-            tast('✓');
+            tast('×');
             for (const d of String(s2.v[1])) tast(d);
           } else for (const d of s2.v) tast(d);
           document.getElementById('knapp-svar').click();
@@ -173,15 +174,38 @@ const sjekk = (namn, sann, detalj = '') => {
   const delTilStede = await page.locator('#knapp-del').count();
   sjekk('del-knappen finst', delTilStede === 1);
 
-  // ---------- streak lagra ----------
-  const streak = await page.evaluate(() => JSON.parse(localStorage.getItem('lg:streak')));
+  // ---------- streak, nivå og avatar lagra ----------
+  const streak = await page.evaluate(() => JSON.parse(localStorage.getItem('xtab:streak')));
   sjekk('streak = 1 etter første fullføring', streak && streak.current === 1, JSON.stringify(streak));
-  const dagres = await page.evaluate(() => JSON.parse(localStorage.getItem('lg:daglege')));
+  const dagres = await page.evaluate(() => JSON.parse(localStorage.getItem('xtab:daglege')));
   sjekk('dagens resultat lagra', dagres && Object.values(dagres)[0].fullfort === true, JSON.stringify(dagres).slice(0, 120));
+  const resTekst = await page.locator('#resultat-kort').textContent();
+  sjekk('snitttid vist i resultatet', /Snitt .* per oppgåve/.test(resTekst), resTekst.slice(0, 120));
+  const nivaEtter = await page.evaluate(() => JSON.parse(localStorage.getItem('xtab:bruker')).nivå);
+  sjekk('rask, feilfri runde → opprykk frå nivå 1', nivaEtter === 2, 'nivå: ' + nivaEtter);
+  const premieTilStede = await page.locator('#resultat-kort .premie img').count();
+  sjekk('avatar-premie viste i resultatet', premieTilStede === 1);
+
+  // ---------- galleri fyllast ----------
+  await page.click('#knapp-res-heim');
+  sjekk('nivånummeret i toppen oppdatert', (await page.locator('#niva-tal').textContent()) === '2');
+  await page.click('#knapp-galleri');
+  sjekk('galleriet opnar', await page.locator('#skjerm-galleri').isVisible());
+  const brikker = await page.locator('#galleri-rutenett figure').count();
+  sjekk('galleriet har ei brikke etter første dagssett', brikker === 1, 'brikker: ' + brikker);
+  const galleriTeljar = await page.locator('#galleri-teljar').textContent();
+  sjekk('teljaren viser 1 av 256', /1\s*av\s*256/.test(galleriTeljar), galleriTeljar);
+  const avatarSynleg = await page.evaluate(async () => {
+    const img = document.querySelector('#galleri-rutenett figure img');
+    if (!img) return 'ingen img';
+    if (!img.complete) await img.decode().catch(() => {});
+    return img.naturalWidth > 0 ? 'ok' : 'lade ikkje';
+  });
+  sjekk('avatar-biletet faktisk lasta', avatarSynleg === 'ok', avatarSynleg);
+  await page.click('#skjerm-galleri .tilbake');
 
   // ---------- heimatt + ledertavle ----------
-  await page.click('#knapp-res-heim');
-  sjekk('heim att etter resultat', await page.locator('#skjerm-heim').isVisible());
+  sjekk('heim att etter galleri', await page.locator('#skjerm-heim').isVisible());
   const dagStatus = await page.locator('#dag-status').textContent();
   sjekk('status: fullført i dag', dagStatus.includes('Fullført'), dagStatus);
   await page.click('#knapp-leiar');

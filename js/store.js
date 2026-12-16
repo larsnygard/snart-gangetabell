@@ -1,13 +1,14 @@
-// Lagring i localStorage — ingen data sendast nokon stad. Éin nøkkel under 'lg-'.
+// Lagring i localStorage — ingen data sendast nokon stad. Nøklar under 'xtab:'.
 import { dagensDato } from './tasks.js';
 
-const PREFKS = 'lg:';
+const PREFKS = 'xtab:';
 const NOKLAR = {
   bruker: PREFKS + 'bruker',
   daglege: PREFKS + 'daglege',
   streak: PREFKS + 'streak',
   mastery: PREFKS + 'mastery',
   leiar: PREFKS + 'leiar',
+  avatarer: PREFKS + 'avatarer',
 };
 
 function les(n, standard) {
@@ -18,6 +19,25 @@ function les(n, standard) {
 }
 function skriv(n, v) {
   try { localStorage.setItem(n, JSON.stringify(v)); } catch { /* lagarom full — ignorer */ }
+}
+
+// Nivået er ein del av brukar-objektet; gamlar versjonar har ikkje feltet.
+export function getNivå() { return Math.max(1, Math.min(10, getBruker().nivå || 1)); }
+export function settNivå(nivå) {
+  const b = getBruker();
+  b.nivå = Math.max(1, Math.min(10, nivå));
+  setBruker(b);
+  return b.nivå;
+}
+
+// Avatar-samlinga: [{fil, dato}] — premien for kvart fullført dagssett.
+export function getAvatarer() { return les(NOKLAR.avatarer, []); }
+export function leggTilAvatar(fil, dato) {
+  const e = getAvatarer();
+  if (e.some(a => a.fil === fil)) return { ny: false, samling: e };
+  e.push({ fil, dato });
+  skriv(NOKLAR.avatarer, e);
+  return { ny: true, samling: e };
 }
 
 export function getBruker() {

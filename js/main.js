@@ -1,10 +1,13 @@
-// Lille Gangetabell — applikasjon. All tilstand i localStorage (js/store.js).
+// xtab — applikasjon. All tilstand i localStorage (js/store.js).
 import { APP_VERSION } from './version.js';
 import { dagensDato, dagligSett, frittSett } from './tasks.js';
 import { poengForSvar, erKorrekt, takPoeng, SNIPP_4S } from './scoring.js';
+import { tenketidMs, antallForNivå, kravSnittMs, vurderNivå, TENGETID_S } from './niva.js';
+import { lastPool, avatarUrl, dagAvatar } from './avatar.js';
 import {
   getBruker, setBruker, getDag, settDag, getStreak, registrerFullfort,
   brukFryse, vedKvartalsvis, streakAktiv, getMastery, oppdaterMastery,
+  getNivå, settNivå, getAvatarer, leggTilAvatar,
   nullstillAlleData,
 } from './store.js';
 import { ledertavle, leggTilVenn, fjernVenn, settVennPoeng, venneliste, tilfeldigKallenavn } from './leaderboard.js';
@@ -14,11 +17,10 @@ import {
 } from './ui.js';
 
 const { $ } = el;
-const $id = s => document.getElementById(s);
 
 // ================== Tilstand ==================
 let dag = dagensDato(0);
-let økt = null; // { oppgaver, i, poeng, streak, riktige, feil, start, t0, svar, omprov, fritt, dagleg }
+let økt = null; // { oppgaver, i, poeng, streak, riktige, feil, start, t0, oppgaveT0, tidPer, svar, omprov, fritt, dagleg }
 
 function innstillinger() { return getBruker().innstillinger || (getBruker().innstillinger = {}); }
 
@@ -35,13 +37,14 @@ function boot() {
   if (!b.navn) $('dlg-velkom').showModal();
   visSkjerm('heim');
   setInterval(nedtellingTikk, 1000);
-  // Dagleg reset ved midnatt (lokal tid)
+  // Døgnleg nullstilling ved midnatt (lokal tid)
   setInterval(() => {
     const nytt = dagensDato(0);
     if (nytt !== dag && !økt) { dag = nytt; oppdaterTopp(); oppdaterHeim(); }
   }, 30000);
   registrerSW();
   bind();
+  lastPool(); // varmer avatar-poolen (SW cache)
 }
 
 function registrerSW() {
@@ -58,6 +61,7 @@ function oppdaterTopp() {
   const s = getStreak();
   $('streak-tal').textContent = s.current;
   $('streak-boks').classList.toggle('sløkt', !streakAktiv());
+  $('niva-tal').textContent = getNivå();
 }
 
 function nedtellingTikk() {
@@ -72,11 +76,16 @@ function nedtellingTikk() {
 }
 
 function oppdaterHeim() {
+  const nivå = getNivå();
+  const antall = antallForNivå(nivå);
+  const tid = tenketidMs(nivå) / 1000;
+  const krav = kravSnittMs(nivå);
   const dagres = getDag(dag);
   const status = $('dag-status');
   const poengEl = $('dag-poeng');
   const knapp = $('knapp-start-dag');
   const s = getStreak();
+  $('dag-niva').textContent = nivå;
   if (dagres && dagres.fullfort) {
     status.textContent = 'Fullført i dag ✅';
     poengEl.innerHTML = `${dagres.poeng} p <span class="liten">av ${takPoeng(dagres.antall)} mogleg</span>`;
@@ -84,10 +93,13 @@ function oppdaterHeim() {
     knapp.textContent = '▶ Spel dagens sett om att (utan poeng)';
   } else {
     status.textContent = `${s.current} dagar på rad`;
-    poengEl.innerHTML = `<span class="liten">25 oppgåver ventar</span>`;
+    poengEl.innerHTML = `<span class="liten">${antall} oppgåver ventar</span>`;
     poengEl.classList.remove('full');
     knapp.textContent = '▶ Start dagens oppdrag';
   }
+  $('dag-krav').textContent = `Nivå ${nivå}: ${antall} oppgåver · ${tid} s tenketid per oppgåve`
+    + (krav ? ` · snitt under ${krav / 1000} s per oppgåve → nivå ${nivå + 1}`
+      : ' · maksnivå — berre å nyte! 🏆');
   oppdaterMiniLeiar();
 }
 
@@ -99,14 +111,14 @@ function oppdaterMiniLeiar() {
     return;
   }
   boks.innerHTML = '<h3>🏆 Dagens ledertavle</h3>' + rader.map(r =>
-    `<div class="mini-rad${r.meg ? ' meg' : ''}"><span class="plass">${r.plass}.</span><span>${r.avatar}</span><span class="navn-c">${r.navn}</span><span class="poeng-c">${r.poeng} p</span></div>`).join('');
+    `<div class="mini-rad${r.meg ? ' meg' : ''}"><span class="plass">${r.plass}.</span><span>${r.avatar}</span><span class="navn-c">${r.navn}</span><span class="poeng-c">${r.poeng.toFixed(1)} p/oppgåve</span></div>`).join('');
 }
 
 // ================== Spill ==================
 function startDaglig() {
   const res = getDag(dag);
   const dagleg = !(res && res.fullfort); // atterspeling utan poeng
-  startØkt(dagligSett(dag), { fritt: false, dagleg });
+  startØkt(dagligSett(dag, antallForNivå(getNivå())), { fritt: false, dagleg });
 }
 function startFritt() {
   const tabell = $('fritt-tabell').value;
@@ -117,7 +129,7 @@ function startFritt() {
 function startØkt(oppgaver, meta) {
   økt = {
     oppgaver, i: 0, poeng: 0, streak: 0, riktige: 0, feil: 0,
-    start: Date.now(), t0: 0, svar: '', omprov: false,
+    start: Date.now(), t0: 0, oppgaveT0: 0, tidPer: [], svar: '', omprov: false,
     ventarSvar: false, fritt: meta.fritt, dagleg: meta.dagleg,
   };
   visSkjerm('spill');
@@ -131,6 +143,7 @@ function visNesteOppgave() {
   økt.omprov = false;
   økt.ventarSvar = true;
   økt.t0 = Date.now();
+  økt.oppgaveT0 = Date.now();
   økt.sammenlikningSvar = null;
 
   $('framsteg').textContent = `${økt.i + 1} / ${økt.oppgaver.length}`;
@@ -148,6 +161,7 @@ function visNesteOppgave() {
   klargjoring.hidden = op.type === 'sammenligning';
   klargjoring.style.opacity = '1';
   startTidsbar();
+  startNedtelling();
 
   const sp = t => `<span class="spørsmål">${t}</span>`;
   if (op.type === 'direkte') {
@@ -170,17 +184,17 @@ function oppgaveTekst(op) {
   if (op.type === 'direkte') return `${op.a} gonger ${op.b} er kor mykje?`;
   if (op.type === 'manglende') return op.side === 'hoyre'
     ? `${op.a} gonger kva er ${op.produkt}?` : `Kva gonger ${op.b} er ${op.produkt}?`;
-  if (op.type === 'produkt') return `Kva to tal gonger ${op.produkt}? Svaret er to tal, skillde med gangteikn eller komma.`;
+  if (op.type === 'produkt') return `Kva to tal gonger ${op.produkt}? Svaret er to tal, skillde med gangteikn.`;
   if (op.type === 'sammenligning') return `${op.a} gonger ${op.b} samanlikna med ${op.c} gonger ${op.d}. Kva er størst?`;
   return `Kva er neste tal i følgja: ${op.ledd.join(', ')}?`;
 }
 
-// Tidsbar: 6 sekund til null. Grøn→gul-gradient; bonus-grensa markert i scoring.js.
+// Tidsbar: spenover nivået si tenketid; bonus-grensa (2 s / 4 s) ligg i scoring.js.
 let tidsRaf = null;
 function startTidsbar() {
   const bar = $('tidsbar');
   cancelAnimationFrame(tidsRaf);
-  const T = SNIPP_4S * 1.5;
+  const T = økt.fritt ? SNIPP_4S * 1.5 : tenketidMs(getNivå());
   const start = performance.now();
   const beveg = (no) => {
     const f = Math.min(1, (no - start) / T);
@@ -192,20 +206,32 @@ function startTidsbar() {
 }
 function stoppTidsbar() { cancelAnimationFrame(tidsRaf); }
 
+// Tenketida: berre for daglege sett — utløp = vis fasit, la spelaren øve vidare (utan poeng).
+let tenketidUr = null;
+function startNedtelling() {
+  clearTimeout(tenketidUr);
+  if (økt.fritt) return;
+  tenketidUr = setTimeout(tidsUtløp, tenketidMs(getNivå()));
+}
+function stoppNedtelling() { clearTimeout(tenketidUr); }
+function tidsUtløp() {
+  if (!økt || !økt.ventarSvar) return;
+  visFasitOgOmprov('Tida er ute — ingen fare!');
+}
+
 // ---------- Svarinnsamling ----------
 function sifferEndring(t) {
   if (!økt || !økt.ventarSvar) return;
   const op = økt.oppgaver[økt.i];
   const sf = $('svarfelt');
   if (t === 'slett') økt.svar = økt.svar.slice(0, -1);
-  else if (t === 'tok') { leverSvar(); return; }
-  else if (op.type === 'produkt' && t === 'skil') {
-    // I produkt-oppgåver brukar ✓-tasten som skiljeteikn mellom dei to tala.
-    if (!økt.svar.includes(',') && økt.svar.length < 6) økt.svar += ',';
+  else if (t === 'gange') {
+    // Gangteiknet skil dei to faktorane i produkt-oppgåver; elles: ingen effekt.
+    if (op.type === 'produkt' && !økt.svar.includes(',') && økt.svar.length < 6) økt.svar += ',';
   }
   else if (t === ',') { if (op.type === 'produkt' && !økt.svar.includes(',') && økt.svar) økt.svar += ','; }
   else if (økt.svar.length < 4) økt.svar += t;
-  sf.textContent = økt.svar.replace(/,/g, ' · ');
+  sf.textContent = økt.svar.replace(/,/g, ' × ');
   sf.classList.toggle('tom', !økt.svar);
   $('knapp-svar').disabled = !gyldigSvar();
   spillLyd('klikk', innstillinger());
@@ -243,7 +269,7 @@ function leverSvar() {
 
   if (op.type === 'produkt' && korrekt) {
     const p = tolkSvar();
-    $('svarfelt').textContent = `${p[0]} · ${p[1]}`;
+    $('svarfelt').textContent = `${p[0]} × ${p[1]}`;
     $('svarfelt').classList.remove('tom');
   }
 
@@ -252,7 +278,10 @@ function leverSvar() {
 
   if (korrekt) {
     stoppTidsbar();
+    stoppNedtelling();
     økt.ventarSvar = false;
+    // Klåringstida for oppgåva = heile tida frå ho først vist til ho er løyst (tel med omprov).
+    økt.tidPer.push(Date.now() - økt.oppgaveT0);
     const r = poengForSvar(true, svartMs, økt.streak, økt.omprov);
     økt.streak = r.streak;
     økt.riktige += 1;
@@ -283,29 +312,33 @@ function leverSvar() {
     oppdaterMastery(op, true, svartMs);
     setTimeout(neste, 950);
   } else {
-    // Vennleg, ikkje straffande: vis fasit + forklaring, la omprov skje (utan bonus).
     økt.feil += 1;
     økt.streak = 0;
-    stoppTidsbar();
     spillLyd('feil', innstr);
     vibrasjon([50, 30, 50], innstr.vibrasjon !== false);
     $('oppgave').classList.add('rists');
     setTimeout(() => $('oppgave').classList.remove('rists'), 600);
-    $('tilbakemelding').className = 'tilbakemelding mit';
-    const fasit = op.type === 'sammenligning'
-      ? (op.svar === 'li' ? 'Dei er like store' : `${op.svar === 'v' ? op.a + '×' + op.b : op.c + '×' + op.d} er størst`)
-      : `Svaret er ${op.svar}`;
-    $('tilbakemelding').innerHTML = `${fasit}<div class="forklaring">${op.forklaring}</div>`
-      + (op.tips ? `<div class="tips-tekst">💡 ${op.tips}</div>` : '')
-      + (op.prikker ? prikkeHtml(op.prikker.grupper, op.prikker.per, op.prikker.marker) : '');
+    visFasitOgOmprov(null);
     oppdaterMastery(op, false, svartMs);
-    // éin omprov: same oppgåve, spelaren kan svare på nytt (utan bonus).
-    setTimeout(() => {
-      const el2 = $('tilbakemelding');
-      el2.innerHTML += '<div class="forklaring">Prøv gjerne ei gang til — utan poeng denne gongen 🙂</div>';
-      klargjoringForOmprov();
-    }, 2300);
   }
+}
+
+// Vennleg, ikkje straffande: vis fasit + forklaring, la omprov skje (utan bonus).
+function visFasitOgOmprov(innleiing) {
+  const op = økt.oppgaver[økt.i];
+  stoppTidsbar();
+  stoppNedtelling();
+  const fasit = op.type === 'sammenligning'
+    ? (op.svar === 'li' ? 'Dei er like store' : `${op.svar === 'v' ? op.a + '×' + op.b : op.c + '×' + op.d} er størst`)
+    : `Svaret er ${op.svar}`;
+  $('tilbakemelding').className = 'tilbakemelding mit';
+  $('tilbakemelding').innerHTML = `${innleiing ? innleiing + ' ' : ''}${fasit}<div class="forklaring">${op.forklaring}</div>`
+    + (op.tips ? `<div class="tips-tekst">💡 ${op.tips}</div>` : '')
+    + (op.prikker ? prikkeHtml(op.prikker.grupper, op.prikker.per, op.prikker.marker) : '');
+  setTimeout(() => {
+    $('tilbakemelding').innerHTML += '<div class="forklaring">Prøv ei gang til — no tel ikkje poenga, men du lærer! 🙂</div>';
+    klargjoringForOmprov();
+  }, 2300);
 }
 
 function klargjoringForOmprov() {
@@ -328,8 +361,9 @@ function neste() {
   visNesteOppgave();
 }
 
-function avslutt() {
+async function avslutt() {
   stoppTidsbar();
+  stoppNedtelling();
   const tidMs = Date.now() - økt.start;
   const innstr = innstillinger();
   spillLyd('slutt', innstr);
@@ -340,12 +374,12 @@ function avslutt() {
     HTML += `<div class="res-tal">${økt.riktige}/${antall}</div>
       <p class="lemning">God økt! Du øvde på akkurat det som trengde det. 🌱</p>`;
   } else {
+    const snittMs = Math.round(økt.tidPer.reduce((s, v) => s + v, 0) / antall);
     const resultat = {
-      dato: dag, poeng: økt.poeng, tidMs, riktige: økt.riktige, feil: økt.feil,
-      antall, fullfort: økt.dagleg,
+      dato: dag, poeng: økt.poeng, tidMs, snittMs, riktige: økt.riktige, feil: økt.feil,
+      antall, nivå: getNivå(), fullfort: økt.dagleg,
     };
     const gammal = getDag(dag);
-    // Atterspeling av fullført dag: lagre berre betre poengsum, uansett ikkje streak to gonger.
     const nyBest = !gammal || !gammal.fullfort || økt.poeng > gammal.poeng;
     if (økt.dagleg || nyBest) settDag(dag, { ...gammal, ...resultat, fullfort: (gammal && gammal.fullfort) || økt.dagleg });
 
@@ -362,10 +396,41 @@ function avslutt() {
       }
     }
     const plassen = ledertavle('dag', dag).find(r => r.meg);
+
+    // Nivåprøving: alle klårede + snitt under kravet → opp eit nivå.
+    const forrigeNivå = getNivå();
+    const krav = kravSnittMs(forrigeNivå);
+    const nivaVurdering = vurderNivå(forrigeNivå, snittMs, økt.riktige >= antall);
+    if (nivaVurdering.opp) {
+      settNivå(nivaVurdering.nytt);
+      spillLyd('bonus', innstr);
+      vibrasjon([80, 60, 80, 60, 160], innstr.vibrasjon !== false);
+    }
+    const snittTekst = `Snitt ${formaterTid(snittMs)} per oppgåve`;
+    const nivaRett = nivaVurdering.opp
+      ? `<div class="milepael niva-opp">🚀 Nytt nivå: ${nivaVurdering.nytt}! Fleire oppgåver og kortare tenketid ventar. trykk NIVÅ for krava.</div>`
+      : (krav
+        ? `<div class="res-radd"><span>Nivåkrav</span><b>${formaterTid(krav)} snitt — ${snittMs <= krav ? 'oppfylt!' : `du er ${formaterTid(snittMs - krav)} unna`}</b></div>`
+        : '');
+
+    // Premie: dagens avatar til galleriet (berre ved førstegongs fullføring).
+    let avatarHtml = '';
+    if (økt.dagleg) {
+      const premie = await premieAvatar(dag, innstr);
+      if (premie) {
+        avatarHtml = `<div class="premie">
+          <div class="premie-ramme"><img src="${avatarUrl(premie.fil)}" alt="Dagens avatar: ${premie.fil}"></div>
+          <div>${premie.ny ? '🎁 Ny avatar til galleriet!' : '🎁 Dagens avatar (allereie i samlinga di)'}</div>
+        </div>`;
+      }
+    }
+
     const tid = `${økt.riktige} riktig · ${økt.feil} feil · ${formaterTid(tidMs)}`;
     HTML += `<div class="res-tal">${økt.poeng} p</div>
-      <p class="lemning">av ${takPoeng(antall)} moglege</p>
+      <p class="lemning">av ${takPoeng(antall)} moglege · ${snittTekst}</p>
       ${streakNyhet}
+      ${nivaRett}
+      ${avatarHtml}
       <div class="res-radd"><span>I dag</span><b>${tid}</b></div>
       <div class="res-radd"><span>Plass i dag</span><b>${plassen ? plassen.plass : '–'}.</b></div>
       <button class="cta" id="knapp-del">📤 Del resultatet</button>`;
@@ -383,15 +448,48 @@ function avslutt() {
   økt = null;
 }
 
+async function premieAvatar(dato, innstr) {
+  const pool = await lastPool();
+  if (!pool.length) return null;
+  const eigde = getAvatarer().map(a => a.fil);
+  const val = dagAvatar(pool, eigde, dato);
+  if (!val) return null;
+  const r = leggTilAvatar(val.fil, dato);
+  spillLyd('bonus', innstr);
+  return { ...val, ny: r.ny };
+}
+
 function delResultat() {
   const r = getDag(dag);
-  const b = getBruker();
-  const tekst = `⚡ Lille Gangetabell ${dag}: ${r.poeng} poeng på ${r.antall} oppgåver! (${r.riktige} rette, ${formaterTid(r.tidMs)})`;
+  const tekst = `⚡ xtab ${dag}: ${r.poeng} poeng på ${r.antall} oppgåver (nivå ${r.nivå || 1})! Snitt ${formaterTid(r.snittMs)} per oppgåve.`;
   if (navigator.share) {
-    navigator.share({ title: 'Lille Gangetabell', text: tekst }).catch(() => { /* avbrot */ });
+    navigator.share({ title: 'xtab', text: tekst }).catch(() => { /* avbrote */ });
   } else if (navigator.clipboard) {
     navigator.clipboard.writeText(tekst).then(() => toast('Resultatet er kopiert! 📋')).catch(() => toast(tekst));
   } else toast(tekst);
+}
+
+// ================== Galleri ==================
+function visGalleri(sisteFil) {
+  visSkjerm('galleri');
+  const eige = getAvatarer();
+  lastPool().then(pool => {
+    $('galleri-alle').textContent = pool.length || eige.length;
+    $('galleri-teljar').innerHTML = `<b>${eige.length}</b> av ${pool.length || '—'} avatarar samla`
+      + (eige.length ? ` · ${Math.round(eige.length / (pool.length || 1) * 100)} %` : '');
+    const rekke = [...eige].reverse(); // nyaste fyrst
+    $('galleri-rutenett').innerHTML = rekke.map((a, i) => {
+      const ny = a.fil === sisteFil;
+      return `<figure class="galleri-brikke${ny ? ' ny' : ''}">
+        <img src="${avatarUrl(a.fil)}" alt="Avatar ${a.fil}" loading="lazy">
+        <figcaption>${datoNorsk(a.dato)}</figcaption></figure>`;
+    }).join('');
+    const nyBoks = $('galleri-nyboks');
+    if (sisteFil) {
+      nyBoks.hidden = false;
+      nyBoks.innerHTML = `<div class="premie-ramme"><img src="${avatarUrl(sisteFil)}" alt="Nyaste avatar"></div><span>🎁 Nyaste premie</span>`;
+    } else nyBoks.hidden = true;
+  });
 }
 
 // ================== Ledertavle ==================
@@ -407,31 +505,41 @@ function visLeiar(periode) {
   const rader = ledertavle(leiarPeriode, dag);
   const tittel = { dag: 'I dag', veke: 'Denne veka', manad: 'Denne månaden' }[leiarPeriode];
   $('leiar-liste').innerHTML =
-    `<p class="lemning">Alle får dei same oppgåvene kvar dag — poeng samanliknast rettferdig.</p>` +
+    `<p class="lemning">Alle spelarar på same nivå får dei same oppgåvene. Poeng per oppgåve gjer at ulike nivå kan målast mot kvarandre.</p>` +
     rader.map(r =>
-      `<div class="mini-rad${r.meg ? ' meg' : ''}"><span class="plass">${r.plass}.</span><span>${r.avatar}</span><span class="navn-c">${r.navn}</span><span class="poeng-c">${r.poeng} p</span></div>`).join('')
+      `<div class="mini-rad${r.meg ? ' meg' : ''}"><span class="plass">${r.plass}.</span><span>${r.avatar}</span><span class="navn-c">${r.navn}</span><span class="poeng-c">${r.poeng.toFixed(1)} p/oppgåve</span></div>`).join('')
     + `<p class="lemning" style="margin-top:.4rem">${tittel} · ${rader.length} spelar(ar)</p>`;
   oppdaterVennliste();
 }
 
 function oppdaterVennliste() {
   const v = venneliste();
+  const antall = antallForNivå(getNivå());
   const dagLabel = dag.slice(8) + '.' + dag.slice(5, 7);
   $('venn-liste').innerHTML = v.map(venn => {
-    const p = (venn.dager && venn.dager[dag]) ?? '';
+    const d = venn.dager && venn.dager[dag];
+    const p = d ? d.poeng : '';
+    const a = d && d.antall ? d.antall : '';
     return `<div class="venn-rad"><span>${venn.avatar}</span><span class="navn-c">${venn.navn}</span>
-      <label style="font-size:.8rem">i dag: <input type="number" min="0" max="9999" inputmode="numeric" value="${p}" data-venn="${venn.navn}" aria-label="Poeng for ${venn.navn} i dag"></label>
+      <label style="font-size:.8rem">poeng ${dagLabel}: <input type="number" min="0" max="9999" inputmode="numeric" value="${p}" data-venn="${venn.navn}" data-felt="poeng" aria-label="Poeng for ${venn.navn} i dag"></label>
+      <label style="font-size:.8rem">oppgåver: <input type="number" min="1" max="60" inputmode="numeric" value="${a}" placeholder="${antall}" data-venn="${venn.navn}" data-felt="antall" aria-label="Tal oppgåver for ${venn.navn} i dag"></label>
       <button class="slett-venn" data-venn="${venn.navn}" aria-label="Fjern ${venn.navn}">✕</button></div>`;
   }).join('');
   for (const inp of $('venn-liste').querySelectorAll('input')) {
-    inp.addEventListener('change', () => { settVennPoeng(inp.dataset.venn, dag, inp.value); visLeiar(); });
+    inp.addEventListener('change', () => {
+      const venn = venneliste().find(x => x.navn === inp.dataset.venn);
+      const d = (venn.dager && venn.dager[dag]) || {};
+      d[inp.dataset.felt] = inp.value;
+      settVennPoeng(inp.dataset.venn, dag, d.poeng, d.antall || antall);
+      visLeiar();
+    });
   }
   for (const b of $('venn-liste').querySelectorAll('button.slett-venn')) {
     b.addEventListener('click', () => { fjernVenn(b.dataset.venn); visLeiar(); });
   }
 }
 
-// ================== Innstillinger ==================
+// ================== Innstillingar ==================
 function visInnstillinger() {
   visSkjerm('innstillinger');
   const b = getBruker();
@@ -441,6 +549,11 @@ function visInnstillinger() {
   const s = getStreak();
   $('fryse-status').innerHTML = `🧊 Fryse tilgjengeleg: <b>${s.freezes}</b> · Rekkje: <b>${s.current}</b> dagar`
     + (s.freezeActive ? ' · <b>aktiv no</b> ❄️' : '');
+  const nivå = getNivå();
+  $('niva-forklaring').innerHTML =
+    `Du er på <b>nivå ${nivå}</b>: ${antallForNivå(nivå)} oppgåver, ${tenketidMs(nivå) / 1000} s tenketid.<br>`
+    + `Nivåa har ${TENGETID_S.join(' → ')} sekund tenketid. Klargjer du dagssettet med snitt under krava, stig du — nivået går ALDRI ned.<br>`
+    + `Fullførte dagssett: <b>${getAvatarer().length}</b> avatarar i galleriet.`;
   byggForelderVising();
   $('versjonsfot').textContent = `v${APP_VERSION} · Lagt ved: ${nyttDato()}`;
 }
@@ -477,12 +590,12 @@ function byggForelderVising() {
   }
   const farg = r => r.andel >= 0.9 && r.snitt <= 2500 ? 'mest' : r.andel >= 0.7 ? 'midt' : 'svak';
   const tabell = rader.map(r => `<div class="master-celle ${farg(r)}" title="${Math.round(r.andel * 100)} % rett, snitt ${(r.snitt / 1000).toFixed(1)} s">${r.par}</div>`).join('');
-  const slark = rader.filter(r => farg(r) === 'svak').slice(0, 3).map(r => r.par).join(', ');
+  const slov = rader.filter(r => farg(r) === 'svak').slice(0, 3).map(r => r.par).join(', ');
   $('forelder-vising').innerHTML =
-    `<p class="lemning" style="margin:0">📊 <b>${vakre}</b> av ${rader.length} faktum mestra (≥90 % rett under 2,5 s).
-     ${slark ? 'Tren mest på: <b>' + slark + '</b>.' : 'Alle faktum ser gode ut! 🎉'}</p>
+    `<p class="lemning" style="margin:0">📊 <b>${vakre}</b> av ${rader.length} faktum meistra (≥90 % rett under 2,5 s).
+     ${slov ? 'Tren mest på: <b>' + slov + '</b>.' : 'Alle faktum ser gode ut! 🎉'}</p>
      <div class="master-tabell">${tabell}</div>
-     <p class="privat" style="margin-top:.4rem">Grønt = mestra · blått = greitt · oransje = tren meir. Alt ligg berre på denne eininga.</p>`;
+     <p class="privat" style="margin-top:.4rem">Grønt = meistra · blått = greitt · oransje = tren meir. Alt ligg berre på denne eininga.</p>`;
 }
 
 // ================== Bindingar ==================
@@ -491,9 +604,17 @@ function bind() {
   $('knapp-start-dag').addEventListener('click', startDaglig);
   $('knapp-fritrening').addEventListener('click', () => visSkjerm('fritt-oppsett'));
   $('knapp-leiar').addEventListener('click', () => visLeiar('dag'));
+  $('knapp-galleri').addEventListener('click', () => visGalleri(null));
   $('knapp-start-fritt').addEventListener('click', startFritt);
+  $('niva-boks').addEventListener('click', () => {
+    const nivå = getNivå();
+    const krav = kravSnittMs(nivå);
+    toast(krav
+      ? `Nivå ${nivå}: ${antallForNivå(nivå)} oppgåver, ${tenketidMs(nivå) / 1000} s tenketid. Snitt under ${krav / 1000} s → nivå ${nivå + 1}.`
+      : `Nivå ${nivå} — maksnivå! ${antallForNivå(nivå)} oppgåver på ${tenketidMs(nivå) / 1000} s tenketid. 🏆`);
+  });
   $('knapp-avbryt').addEventListener('click', () => {
-    stoppTidsbar(); økt = null; visSkjerm('heim'); oppdaterHeim();
+    stoppTidsbar(); stoppNedtelling(); økt = null; visSkjerm('heim'); oppdaterHeim();
   });
   for (const b of document.querySelectorAll('.tilbake')) {
     b.addEventListener('click', () => { visSkjerm(b.dataset.att); oppdaterHeim(); });
@@ -505,12 +626,7 @@ function bind() {
     b.setAttribute('aria-pressed', 'false');
     b.addEventListener('click', () => sammenlikningSvar(b.dataset.svar));
   }
-  $('knapp-svar').addEventListener('click', () => {
-    const op = økt && økt.oppgaver[økt.i];
-    // Produkt-typen krev to tal — «Svar»-knappen er einaste vegen; elles: Svar = lever.
-    if (op && op.type === 'produkt' && gyldigSvar()) { leverSvar(); return; }
-    leverSvar();
-  });
+  $('knapp-svar').addEventListener('click', () => leverSvar());
   $('knapp-venn-tilsett').addEventListener('click', () => {
     const r = leggTilVenn($('venn-navn').value);
     if (r.ok) { $('venn-navn').value = ''; visLeiar(); } else toast(r.grunn);
@@ -526,7 +642,7 @@ function bind() {
     oppdaterHeim();
   });
 
-  // Innstillinger
+  // Innstillingar
   $('inn-navn').addEventListener('change', () => { const b = getBruker(); b.navn = $('inn-navn').value.trim().slice(0, 14); setBruker(b); });
   $('knapp-nytt-navn').addEventListener('click', () => { $('inn-navn').value = tilfeldigKallenavn(); });
   $('inn-lyd').addEventListener('change', () => {
@@ -548,7 +664,7 @@ function bind() {
     location.reload();
   });
 
-  // Tastatur for talleinngang (skole-PC)
+  // Tastatur for talleinngang (skule-PC)
   addEventListener('keydown', (e) => {
     if (!økt || !økt.ventarSvar) return;
     const op = økt.oppgaver[økt.i];
@@ -561,6 +677,7 @@ function bind() {
     }
     if (/^[0-9]$/.test(e.key)) sifferEndring(e.key);
     else if (e.key === 'Backspace') sifferEndring('slett');
+    else if (e.key === '*' || e.key === 'x' || e.key === 'X') sifferEndring('gange');
     else if (e.key === ' ' || e.key === 'Enter' || e.key === ',') sifferEndring(e.key === ',' ? ',' : 'tok');
     const fokusTast = document.activeElement && document.activeElement.classList.contains('tast');
     if (!fokusTast && (e.key === ' ' || e.key === 'Enter')) e.preventDefault();
@@ -569,9 +686,7 @@ function bind() {
 
 function byggTallfelt() {
   lagTallfelt($('tallfelt'), (t) => {
-    // For produkt-oppgåver (to tal) er ✓ skiljeteikn; elles er ✓ = lever svar.
-    const op = økt && økt.oppgaver[økt.i];
-    if (t === 'tok' && op && op.type === 'produkt') { sifferEndring('skil'); return; }
+    if (t === 'tok') { leverSvar(); return; }
     sifferEndring(t);
   });
 }

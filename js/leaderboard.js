@@ -1,6 +1,8 @@
 // Ledertavle. Ingen backend: tablla bygger på eige resultat + ein lokal
 // "venneliste" (familiens einingar legg inn dagleg sum), alt i localStorage.
-// Same dagssett for alle gjer samanlikninga rettferdig. Ingen data går ut.
+// Same dagssett per nivå gjer samanlikninga rettferdig; poeng divisast på
+// talet oppgåver spelaren spelte, slik at nivå 1 og nivå 7 kan målast mot
+// kvarandre. Ingen data går ut.
 import { getVenner, settVenner, getDaglege, getBruker } from './store.js';
 import { rngFromString } from './rng.js';
 
@@ -34,12 +36,15 @@ export function leggTilVenn(navn) {
 export function fjernVenn(navn) {
   settVenner(venneliste().filter(v => v.navn !== navn));
 }
-export function settVennPoeng(navn, dato, poeng) {
+export function settVennPoeng(navn, dato, poeng, antall = 25) {
   const v = venneliste();
   const venn = v.find(x => x.navn === navn);
   if (!venn) return false;
   venn.dager = venn.dager || {};
-  venn.dager[dato] = Math.max(0, Math.min(9999, Math.round(poeng) || 0));
+  venn.dager[dato] = {
+    poeng: Math.max(0, Math.min(9999, Math.round(poeng) || 0)),
+    antall: Math.max(1, Math.min(60, Math.round(antall) || 25)),
+  };
   settVenner(v);
   return true;
 }
@@ -59,10 +64,13 @@ export function datoIPeriode(dato, periode, sluttDato) {
   return dato >= mandag && dato <= sluttDato;
 }
 
-function sumFraDager(dager, periode, sluttDato) {
+// Nivå-normalisert sum: poeng per oppgåve, summert over dagane i perioden.
+function normalSumFraDager(dager, periode, sluttDato) {
   let sum = 0;
   for (const [dato, r] of Object.entries(dager || {})) {
-    if (datoIPeriode(dato, periode, sluttDato)) sum += (typeof r === 'number' ? r : (r.poeng || 0));
+    if (!datoIPeriode(dato, periode, sluttDato)) continue;
+    if (typeof r === 'number') sum += r / 25; // gamlar versjonar: 25 oppgåver fast
+    else if (r && r.poeng) sum += r.poeng / Math.max(1, r.antall || 25);
   }
   return sum;
 }
@@ -76,20 +84,20 @@ function tidFraDager(dager, periode, sluttDato) {
 }
 
 /**
- * Bygg tablla: meg + vener, poeng for perioden ('dag'|'veke'|'manad'),
- * sortert på poeng, minst tid ved lik sum.
+ * Bygg tablla: meg + vener, NORMALISERTE poeng (per oppgåve) for perioden
+ * ('dag'|'veke'|'manad'), sortert, minst tid ved lik sum.
  */
 export function ledertavle(periode, sluttDato) {
   const meg = getBruker();
   const rader = [
     {
       navn: meg.navn || 'Meg', avatar: meg.avatar || '⭐', meg: true,
-      poeng: sumFraDager(getDaglege(), periode, sluttDato),
+      poeng: normalSumFraDager(getDaglege(), periode, sluttDato),
       tid: tidFraDager(getDaglege(), periode, sluttDato),
     },
     ...venneliste().map(v => ({
       navn: v.navn, avatar: v.avatar, meg: false,
-      poeng: sumFraDager(v.dager, periode, sluttDato),
+      poeng: normalSumFraDager(v.dager, periode, sluttDato),
       tid: 0,
     })),
   ].sort((a, b) => b.poeng - a.poeng || a.tid - b.tid);

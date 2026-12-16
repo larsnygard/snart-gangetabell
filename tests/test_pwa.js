@@ -49,7 +49,7 @@ const sw = les('sw.js');
 sjekk('install-lyssnar', /addEventListener\(\s*'install'/.test(sw));
 sjekk('activate-lyssnar', /addEventListener\(\s*'activate'/.test(sw));
 sjekk('fetch-lyssnar', /addEventListener\(\s*'fetch'/.test(sw));
-sjekk('versjonert cache-namn', /CACHE\s*=\s*'gangetabell-v'/.test(sw));
+sjekk('versjonert cache-namn', /CACHE\s*=\s*'xtab-v'/.test(sw));
 sjekk('allSettled (ikkje addAll)', /allSettled/.test(sw) && !/\baddAll\b/.test(sw));
 sjekk('slettar gamle caches i activate', /caches\.delete/.test(sw));
 sjekk('hoppa over ikkje-GET', /method\s*!==\s*'GET'/.test(sw));
@@ -88,7 +88,7 @@ sjekk('APP_VERSION finst', !!v, vers.slice(0, 80));
 sjekk('manifest.version = APP_VERSION', !('version' in man) || man.version === v, `${man.version} vs ${v}`);
 const swV = (sw.match(/APP_VERSION\s*=\s*'([\d.]+)'/) || [])[1];
 sjekk('sw.js APP_VERSION = version.js', swV === v, `${swV} vs ${v}`);
-const tagg = (sw.match(/CACHE\s*=\s*'gangetabell-v'\s*\+\s*APP_VERSION\s*\+\s*'-'\s*\+\s*BUILD/) || [])[0];
+const tagg = (sw.match(/CACHE\s*=\s*'xtab-v'\s*\+\s*APP_VERSION\s*\+\s*'-'\s*\+\s*BUILD/) || [])[0];
 sjekk('sw cache-tagg = v<versjon>-<build>', !!tagg);
 
 // ---------- språk & tilgjengelegheit ----------
@@ -110,11 +110,12 @@ const { dagligSett, frittSett } = await import(join(ROT, 'js/tasks.js'));
 const { poengForSvar, erKorrekt, takPoeng } = await import(join(ROT, 'js/scoring.js'));
 const { ledertavle } = await import(join(ROT, 'js/leaderboard.js'));
 
-const a = dagligSett('2026-12-15'), b = dagligSett('2026-12-15'), c = dagligSett('2026-12-16');
+const a = dagligSett('2026-12-15', 10), b = dagligSett('2026-12-15', 10), c = dagligSett('2026-12-16', 10);
 sjekk('dagssett er deterministisk (same dato, 2 køyringar)', JSON.stringify(a) === JSON.stringify(b));
 sjekk('ulike datoar gir ulikt sett', JSON.stringify(a) !== JSON.stringify(c));
-sjekk('dagssett har 25 oppgåver', a.length === 25, String(a.length));
-sjekk('oppgåvene har nummer 1–25', a.every((o, i) => o.nr === i + 1));
+sjekk('nivå 1: dagssettet har 10 oppgåver', a.length === 10, String(a.length));
+sjekk('oppgåvene har nummer 1–10', a.every((o, i) => o.nr === i + 1));
+sjekk('nivåskalert sett: fleire oppgåver gir lengre sett', dagligSett('2026-12-15', 28).length === 28);
 const typar = new Set(a.map(o => o.type));
 for (const t of ['direkte', 'manglende', 'produkt', 'sammenligning', 'rekke']) {
   sjekk(`typen «${t}» er med i dagssettet`, typar.has(t));
@@ -124,7 +125,43 @@ sjekk('alle svar er kontrollerbare (erKorrekt)', a.every(o => {
   const sv = o.type === 'produkt' ? o.svarPar[0] : o.svar;
   return erKorrekt(o, sv);
 }));
-sjekk('dagssett svarer ikkje på mastery', JSON.stringify(dagligSett('2026-12-15')) === JSON.stringify(a));
+sjekk('dagssett svarer ikkje på mastery', JSON.stringify(dagligSett('2026-12-15', 10)) === JSON.stringify(a));
+
+// ---------- nivåsystem ----------
+const { TENGETID_S, KRAV_SNITT_MS, ANTALL_OPPGAVER, tenketidMs, antallForNivå, kravSnittMs, vurderNivå } =
+  await import(join(ROT, 'js/niva.js'));
+sjekk('10 nivå med tenketid 30,25,20,15,10,5,4,3,2,1', TENGETID_S.join(',') === '30,25,20,15,10,5,4,3,2,1', TENGETID_S.join(','));
+sjekk('nivå 1 = 30 s tenketid', tenketidMs(1) === 30000);
+sjekk('nivå 1 = 10 oppgåver i dagssettet', antallForNivå(1) === 10);
+sjekk('fleire oppgåver på høgare nivå', ANTALL_OPPGAVER.every((n, i) => i === 0 || n > ANTALL_OPPGAVER[i - 1]));
+sjekk('oppgåveauke gir ~3 min daglig tid på alle nivå', ANTALL_OPPGAVER.every((n, i) => n * TENGETID_S[i] <= 300000),
+  ANTALL_OPPGAVER.map((n, i) => `${n}×${TENGETID_S[i]}s=${(n * TENGETID_S[i] / 60000).toFixed(1)}m`).join(' '));
+sjekk('krav for nivå 1 = 20 s snitt (brukar sin regel)', kravSnittMs(1) === 20000);
+sjekk('klår alle + snitt 19 s → nivå 2', vurderNivå(1, 19000, true).opp === true && vurderNivå(1, 19000, true).nytt === 2);
+sjekk('snitt over kravet → nivået står', vurderNivå(1, 21000, true).opp === false);
+sjekk('ikkje alle klåre → ingen opprykk (sjølv med lågt snitt)', vurderNivå(1, 5000, false).opp === false);
+sjekk('nivået går ALDRI ned', vurderNivå(5, 999999, false).nytt === 5);
+sjekk('maksnivå: ingen høgare krav', kravSnittMs(10) === null && vurderNivå(10, 100, true).nytt === 10);
+
+// ---------- avatarar ----------
+const { dagAvatar, avatarUrl } = await import(join(ROT, 'js/avatar.js'));
+const poolMan = JSON.parse(les('img/avatars/pool.json'));
+sjekk('avatar-pool: 256 filer i manustet', poolMan.count === 256 && poolMan.files.length === 256);
+sjekk('alle avatar-filane finst på disk', poolMan.files.every(f => existsSync(join(ROT, 'img/avatars', f))));
+sjekk('avatarUrl peikar på img/avatars/', avatarUrl('x.jpg') === 'img/avatars/x.jpg');
+const d1 = dagAvatar(poolMan.files, [], '2026-12-16'), d2 = dagAvatar(poolMan.files, [], '2026-12-16');
+sjekk('dagens avatar er deterministisk (same dag = same avatar for alle)', d1.fil === d2.fil);
+sjekk('ulike dagar gir ulik avatar', dagAvatar(poolMan.files, [], '2026-12-17').fil !== d1.fil);
+const d3 = dagAvatar(poolMan.files, [d1.fil], '2026-12-16');
+sjekk('allereie eigd avatar → neste ledige i samlinga', d3.fil !== d1.fil && d3.ny === true);
+sjekk('pool = 256 avatarar — tilsvarande 8+ år med daglege premiar', poolMan.count >= 256);
+
+// ---------- talltastatur ----------
+const uiKjelde = les('js/ui.js');
+sjekk('talltastaturen er standard (1-9 overst, 0 på botn)', /'1',\s*'2',\s*'3',\s*'4',\s*'5',\s*'6',\s*'7',\s*'8',\s*'9',\s*'gange',\s*'0',\s*'slett'/.test(uiKjelde));
+sjekk('ingje ✓-tast ("tok") att i nokon fil', !/'tok'/.test(uiKjelde) && !/data-tast="tok"/.test(html));
+sjekk('× er gangeteikn på tasten', /'gange' \? '×'/.test(uiKjelde));
+sjekk('Svar-knapp for levering', /id="knapp-svar"/.test(html));
 
 const f = frittSett('7', 12, { '7x8': { riktige: 0, feil: 9, snittTid: 0 } }, 'testseed');
 sjekk('fritt sett: valt antall', f.length === 12);

@@ -1,8 +1,9 @@
-# Lille Gangetabell
+# xtab
 
 PWA for barn (8–12 år) som trenar den **lille gangetabellen (1–10)** gjennom
-daglege oppdrag. Heilt offline etter fyrste opning, ingen backend, ingen
-personlege data. Alt UI på norsk.
+daglege oppdrag med **nivåsystem** (nivå 1–10) og **avatar-samling**. Heilt
+offline etter fyrste opning, ingen backend, ingen personlege data. Alt UI på
+norsk. (Het tidlegare «Lille Gangetabell» — URL-en er den same.)
 
 **Live:** https://snart.com/gangetabell/
 
@@ -40,24 +41,39 @@ PW_CHROMIUM=~/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome node run.
 
 | Fil | Skildring |
 |---|---|
-| `index.html` | Éin side, 6 skjermar (heim, spill, fritt-oppsett, resultat, ledartavle, innstillingar) + 2 dialogar |
+| `index.html` | Éin side, 7 skjermar (heim, spill, resultat, galleri, fritt-oppsett, ledartavle, innstillingar) + 2 dialogar |
 | `css/style.css` | Mobil-først; eigen blok for låge mobilar (heile spel-VM utan scroll) |
-| `js/main.js` | Applikasjon/tilstand, knyttingar, øktmotor |
-| `js/ui.js` | Skjermar, toast, WebAudio-lydar, vibrasjon, talltastatur, prikke-illustrasjon |
-| `js/tasks.js` | Dagssett-generator (seed = `YYYY-MM-DD`) + fritreningsgenerator |
+| `js/main.js` | Applikasjon/tilstand, knyttingar, øktmotor, nivåprøving, avatarpremie |
+| `js/ui.js` | Skjermar, toast, WebAudio-lydar, vibrasjon, standard talltastatur (1 2 3 / 4 5 6 / 7 8 9 / × 0 ⌫), prikke-illustrasjon |
+| `js/tasks.js` | Dagssett-generator (seed = `YYYY-MM-DD:antall`, nivåskalert) + fritreningsgenerator |
+| `js/niva.js` | Nivåsystemet: tenketid 30→1 s, 10→28 oppgåver, opprykkskrav (berre opp, aldri ned) |
+| `js/avatar.js` | 256 Sáhkku-avatarar som premie: deterministisk dagvalg, dedup mot samlinga |
 | `js/scoring.js` | Poeng: 10 + tidsbonus + rekkjebonus; feil = 0, ikkje straff |
-| `js/store.js` | localStorage under `lg:` — brukar, daglege, streak, mastery, vener |
+| `js/store.js` | localStorage under `xtab:` — brukar (m/ nivå), daglege, streak, mastery, vener, avatarar |
 | `js/leaderboard.js` | Lokal leiartavle (dag/veke/månad) + veneliste med kallenavn |
 | `js/rng.js` | Deterministisk PRNG (FNV-1a + mulberry32) |
-| `sw.js` | Cache-first app shell; versjonert cache-namn (`gangetabell-v<versjon>-<build>`) |
+| `sw.js` | Cache-first app shell; versjonert cache-namn (`xtab-v<versjon>-<build>`) |
 | `manifest.json` | namn/ikon/start_url/scope — relative URL-ar overalt |
 | `tools/make-icons.py` | Regenererer alle PNG-ikon frå `icons/icon.svg` (rsvg + PIL) |
 | `sendgangetabell.sh` | Deploy: rsync → proisp:www/gangetabell + Varnish PURGE + verifisering |
 
 ## Pedagogiske val
 
-- **Dagssettet er identisk for alle** (seed = datoen). Det gjer den lokale
-  leiartavla rettferdig utan backend: samanlikninga er same oppgåver, same vilkår.
+- **Nivåsystemet (1–10)**: nivå 1 startar med 30 sekund tenketid per oppgåve og
+  10 oppgåver i dagssettet. Klargjer du ALLE oppgåvene med snitt under kravet
+  (nivå 1: 20 s), stig du éin level — med fleire oppgåver (10→28) og kortare
+  tenketid (30, 25, 20, 15, 10, 5, 4, 3, 2, 1 s). Målet er at dagssettet skal
+  spelest på ca 3 minutt. Nivået går **ALDRI ned** — berre opp.
+- **Avatar-premie**: kvart fullført dagssett gir éin ny avatar frå Sáhkku-poolen
+  (256 figurar) til det personlege galleriet. Valet er deterministisk per dato
+  («dagens avatar» for alle), eigde avatarar hoppar til neste ledige — premie
+  kvar einaste dag i over to år.
+- **Standard talltastatur** som telefon og kassa (1 2 3 / 4 5 6 / 7 8 9 / × 0 ⌫).
+  `×` er gangeteiknet; i `?×?=48`-oppgåver skil han faktorane. Levering med
+  Svar-knapp, Enter eller Space.
+- **Dagssettet er identisk for alle** (seed = datoen + nivåets oppgåvetal). Det
+  gjer den lokale leiartavla rettferdig utan backend: samanlikninga er same
+  oppgåver, same vilkår, og leiar-tal per oppgåve normaliserer mellom nivå.
 - **Feil er aldri raude** — berre vennleg oransje. Feil svar: 0 poeng (ingen
   trekk), fasiten kjem med forklaring og **éin omprov** (utan bonus). Barnet
   skal oppleve feil som læring, ikkje skam.

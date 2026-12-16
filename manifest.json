@@ -1,7 +1,7 @@
 {
-  "name": "Lille Gangetabell",
-  "short_name": "Gangetabell",
-  "description": "Dagleg trenings-spel for den lille gangetabellen (1–10). Heilt offline, ingen personlege data.",
+  "name": "xtab — gangetabell-trening",
+  "short_name": "xtab",
+  "description": "Dagleg trenings-spel for gangetabellen (1–10) med nivåsystem og avatar-samling. Heilt offline, ingen personlege data.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

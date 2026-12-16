@@ -113,39 +113,44 @@ export function dagensDato(fremoverDager = 0) {
 }
 
 /**
- * Dagens oppgavesett for datoen (YYYY-MM-DD): 25 oppgaver, fast typefordeling,
- * deterministisk fra frøet, sortert pedagogisk progressivt (enklast fyrst).
- * Fordeling: 9 direkte, 4 manglande faktor (høgre), 3 manglande (venstre),
- * 2 produkt gitt, 4 samanlikning, 3 rekkjefølgje.
+ * Dagens oppgavesett for datoen (YYYY-MM-DD): deterministisk frå frøet,
+ * sortert pedagogisk progressivt (enklast fyrst). Talet på oppgåver kjem
+ *frå nivået (10–28) — fordelinga skal spelast på ca 3 minutt.
+ * Fordeling: ~40 % direkte, 24 % manglande faktor, 16 % samanlikning,
+ * 12 % rekkjefølgje, 8 % produkt (minst eitt av kvar type frå 10 oppgåver).
  */
-export function dagligSett(dato) {
-  const rng = rngFromString('gangetabell:' + dato);
-  const oppgaver = [];
+export function dagligSett(dato, antall = 25) {
+  const rng = rngFromString('gangetabell:' + dato + ':' + antall);
+  const andel = { direkte: 0.40, hoyre: 0.14, venstre: 0.10, sammenligning: 0.16, rekke: 0.12, produkt: 0.08 };
+  const ant = {};
+  for (const [k, v] of Object.entries(andel)) ant[k] = Math.max(1, Math.round(antall * v));
+  ant.direkte += antall - Object.values(ant).reduce((s, v) => s + v, 0);
 
+  const oppgaver = [];
   const tosifre = shuffled(rng, TØFFE);
   const enkle = shuffled(rng, ENKLE);
   const Neste = () => tosifre.pop() || enkle.pop();
 
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < ant.direkte; i++) {
     oppgaver.push(direktOppgave(rng, i % 3 === 0 ? enkle.pop() : Neste()));
   }
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < ant.hoyre; i++) {
     const [a, b] = Neste();
     oppgaver.push(manglendeFaktor(rng, a, b, 'hoyre'));
   }
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < ant.venstre; i++) {
     const [a, b] = Neste();
     oppgaver.push(manglendeFaktor(rng, a, b, 'venstre'));
   }
-  const produkter = shuffled(rng, PRODUKTER_FLERE_PAR);
-  for (let i = 0; i < 2; i++) {
-    oppgaver.push(produktOppgave(rng, produkter.pop()));
-  }
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < ant.sammenligning; i++) {
     oppgaver.push(sammenligningOppgave(rng));
   }
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < ant.rekke; i++) {
     oppgaver.push(rekkeFolgeOppgave(rng));
+  }
+  const produkter = shuffled(rng, PRODUKTER_FLERE_PAR);
+  for (let i = 0; i < ant.produkt; i++) {
+    oppgaver.push(produktOppgave(rng, produkter.pop()));
   }
 
   const vekt = { direkte: 0, manglende: 1, rekke: 2, sammenligning: 3, produkt: 4 };

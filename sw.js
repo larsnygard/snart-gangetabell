@@ -1,9 +1,9 @@
-/* Lille Gangetabell — service worker. App shell, cache-first.
+/* xtab — service worker. App shell, cache-first.
    KJØRELEIGE: Any asset change → bump VERSION (og halde den i tråd med
    js/version.js: cache-taggen er v<versjon>-<build>). */
-const APP_VERSION = '1.0.0';
-const BUILD = '2';
-const CACHE = 'gangetabell-v' + APP_VERSION + '-' + BUILD;
+const APP_VERSION = '1.1.0';
+const BUILD = '1';
+const CACHE = 'xtab-v' + APP_VERSION + '-' + BUILD;
 
 const ASSETS = [
   './',
@@ -14,10 +14,13 @@ const ASSETS = [
   './js/ui.js',
   './js/store.js',
   './js/tasks.js',
+  './js/niva.js',
+  './js/avatar.js',
   './js/scoring.js',
   './js/rng.js',
   './js/leaderboard.js',
   './js/version.js',
+  './img/avatars/pool.json',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -27,11 +30,21 @@ const ASSETS = [
   './icons/favicon-32.png',
 ];
 
+// Avatar-samlinga (256 jpg, ca 3 MB) precachast frå pool.json — galleriet verkar offline.
+async function forhandsnutAvatarar(cache) {
+  const r = await cache.match('./img/avatars/pool.json');
+  if (!r) return;
+  const { files } = await r.json();
+  await Promise.allSettled(
+    files.map(f => cache.add(new Request('img/avatars/' + f, { cache: 'reload' }))));
+}
+
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     // allSettled: eitt dårleg URL-tomlar ikkje heile cache-et (atomisk engangsliste er forbudt).
     await Promise.allSettled(ASSETS.map(u => cache.add(new Request(u, { cache: 'reload' }))));
+    await forhandsnutAvatarar(cache);
     self.skipWaiting();
   })());
 });
