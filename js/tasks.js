@@ -194,3 +194,81 @@ export function frittSett(tabell, antall, mastery, seed) {
   oppgaver.forEach((oppgave, i) => { oppgave.nr = i + 1; });
   return oppgaver;
 }
+
+/**
+ * Sett for minispela (spelmodi i fritreninga). Same oppgåvetypar som dagssettet,
+ * men med vald tabell-filter og type-fordeling. mastery verkar IKKJE inn her.
+ * @param {object} spelval {mod, tabell:'blande'|'1'..'10', typar:'alle'|'favoritt'|'direkte'|'manglende'|'produkt'|'sammenligning'|'rekke'|'taffe', seed}
+ */
+export function miniSett(spelval, seed, antall = 100, mastery = null) {
+  if (spelval.typar === 'favoritt' && mastery) {
+    return frittSett(spelval.tabell, antall, mastery, seed);
+  }
+  const rng = rngFromString(`spel:${spelval.mod}:${spelval.tabell}:${spelval.typar}:${seed}`);
+  const tabellVelg = spelval.tabell === 'blande' ? null : Number(spelval.tabell);
+  const alle = [];
+  for (let a = 1; a <= 10; a++) {
+    for (let b = 1; b <= 10; b++) {
+      if (tabellVelg && a !== tabellVelg && b !== tabellVelg) continue;
+      alle.push([a, b]);
+    }
+  }
+  const erTøft = p => TØFFE.some(([x, y]) => x === p[0] && y === p[1]);
+  const tøffe = alle.filter(erTøft);
+  const parTøffe = tøffe.length ? tøffe : alle;
+  // Produkt med minst to gyldige par — avgrensa til dei valde tabellane.
+  const pmap = new Map();
+  for (const [a, b] of alle) {
+    const p = a * b;
+    if (!pmap.has(p)) pmap.set(p, []);
+    pmap.get(p).push([a, b]);
+  }
+  const flerePar = [...pmap.entries()].filter(([, par]) => par.length >= 2).map(([p, par]) => ({ p, par }));
+  const parAlle = shuffled(rng, alle);
+  const Neste = () => (parAlle.length ? parAlle.pop() : pick(rng, alle));
+  const parTøffeSh = shuffled(rng, parTøffe);
+  const NesteTøff = () => (parTøffeSh.length ? parTøffeSh.pop() : pick(rng, parTøffe));
+
+  const typar = spelval.typar || 'alle';
+  const fordeling = [];
+  if (typar === 'alle') {
+    const andel = { direkte: 0.40, hoyre: 0.14, venstre: 0.10, sammenligning: 0.16, rekke: 0.12, produkt: 0.08 };
+    const ant = {};
+    for (const [k, v] of Object.entries(andel)) ant[k] = Math.max(1, Math.round(antall * v));
+    ant.direkte += antall - Object.values(ant).reduce((s, v) => s + v, 0);
+    for (const k of Object.keys(ant)) for (let i = 0; i < ant[k]; i++) fordeling.push(k);
+  } else if (typar === 'favoritt') {
+    for (let i = 0; i < antall; i++) fordeling.push(i % 5 === 4 ? 'manglende' : 'direkte');
+  } else if (typar === 'taffe') {
+    for (let i = 0; i < antall; i++) fordeling.push('direkte');
+  } else {
+    for (let i = 0; i < antall; i++) fordeling.push(typar);
+  }
+
+  const produkter = shuffled(rng, flerePar);
+  const oppgaver = [];
+  for (const type of fordeling) {
+    if (type === 'direkte') {
+      oppgaver.push(direktOppgave(rng, typar === 'taffe' ? NesteTøff() : Neste()));
+    } else if (type === 'hoyre' || type === 'venstre') {
+      const [a, b] = Neste();
+      oppgaver.push(manglendeFaktor(rng, a, b, type));
+    } else if (type === 'manglende') {
+      const [a, b] = Neste();
+      oppgaver.push(manglendeFaktor(rng, a, b, rng() < 0.5 ? 'hoyre' : 'venstre'));
+    } else if (type === 'sammenligning') {
+      oppgaver.push(sammenligningOppgave(rng));
+    } else if (type === 'rekke') {
+      oppgaver.push(rekkeFolgeOppgave(rng));
+    } else if (type === 'produkt') {
+      const innla = produkter.length ? produkter.pop() : (flerePar[0] || { p: 12, par: [[2, 6], [3, 4]] });
+      oppgaver.push(produktOppgave(rng, innla));
+    }
+  }
+  const vekt = { direkte: 0, manglende: 1, rekke: 2, sammenligning: 3, produkt: 4 };
+  oppgaver.sort((x, y) => vekt[x.type] - vekt[y.type]
+    || ((x.produkt || 0) - (y.produkt || 0))
+    || (x.n || 0) - (y.n || 0));
+  oppgaver.forEach((oppgave, i) => { oppgave.nr = i + 1; });
+  return oppgaver;
+}

@@ -8,6 +8,7 @@ const NOKLAR = {
   streak: PREFKS + 'streak',
   mastery: PREFKS + 'mastery',
   avatarer: PREFKS + 'avatarer',
+  minibest: PREFKS + 'minibest',
 };
 
 function les(n, standard) {
@@ -128,6 +129,21 @@ export function streakAktiv() {
 }
 
 export function getMastery() { return les(NOKLAR.mastery, {}); }
+
+// Minibest: betreste poengsum per spelval (modus/preset). {ny, slag, best}.
+export function oppdaterMinibest(nyckel, resultat) {
+  const alle = les(NOKLAR.minibest, {});
+  const gamal = alle[nyckel] || null;
+  const slo = !gamal || resultat.poeng > gamal.poeng;
+  if (slo) alle[nyckel] = resultat;
+  skriv(NOKLAR.minibest, alle);
+  return { slo, gamal, best: alle[nyckel] };
+}
+export function getMinibest(nyckel) {
+  const alle = les(NOKLAR.minibest, {});
+  return nyckel ? (alle[nyckel] || null) : alle;
+}
+
 export function oppdaterMastery(oppgave, korrekt, svartMs) {
   const m = getMastery();
   const noko = (oppgave.type === 'produkt' || oppgave.type === 'sammenligning')

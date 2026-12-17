@@ -214,6 +214,16 @@ h3 { margin: 1rem 0 .3rem; font-size: 1rem; }
 }
 .navn-rad { display: flex; gap: .5rem; }
 .navn-rad input { flex: 1; }
+#fritt-reglar { font-size: .92rem; color: #4a5f82; margin: .5rem 0 .2rem; }
+.preset-boks { margin-top: 1rem; }
+.preset-boks h3 { font-size: 1rem; margin: 0 0 .4rem; }
+.preset-radd { display: flex; flex-wrap: wrap; gap: .45rem; }
+.preset-knapp {
+  min-height: 44px; padding: .35rem .8rem; border-radius: 999px; cursor: pointer;
+  border: 2px solid #c4d4ec; background: #eef4fd; color: var(--blekk);
+  font-weight: 700; font-size: .92rem;
+}
+.preset-knapp:active { transform: scale(.96); }
 
 /* ---------- Avatar-modal (full storleik + nedlasting) ---------- */
 #dlg-avatar .avatar-modal { padding: 1rem; text-align: center; }
