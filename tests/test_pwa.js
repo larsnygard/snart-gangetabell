@@ -217,6 +217,19 @@ for (const [namn, val, maxUnike] of [
   for (let i = 1; i < fV.length; i++) if (signatur(fV[i]) === signatur(fV[i - 1])) fNabo++;
   sjekk('variasjon (favorittøving): ingen like oppgåver i rekkje', fNabo === 0, `naboDup=${fNabo}`);
 }
+// Det daglege settet: datobunde frø (stabil gjennom dagen), men variert rekkje.
+for (const dato of ['2026-12-17', '2026-12-18', '2026-12-19', '2027-01-05']) {
+  const d1 = dagligSett(dato), d2 = dagligSett(dato);
+  let dNabo = 0;
+  for (let i = 1; i < d1.length; i++) if (signatur(d1[i]) === signatur(d1[i - 1])) dNabo++;
+  sjekk(`variasjon (dagleg ${dato}): ingen like oppgåver i rekkje`, dNabo === 0, `naboDup=${dNabo}`);
+  sjekk(`dagleg ${dato}: same rekkje for alle (datofrø)`,
+    d1.map(signatur).join(',') === d2.map(signatur).join(','));
+  const typer = d1.map(o => o.type);
+  const kode = typer.map(t => ({ direkte: 'D', hoyre: 'H', venstre: 'V', sammenligning: 'S', rekke: 'R', produkt: 'P' })[t]).join('');
+  sjekk(`dagleg ${dato}: alle oppgåvetypar blanda (ikkje i klynger)`,
+    new Set(typer).size >= 5 && !/D{4}|S{3}|R{3}/.test(kode), kode);
+}
 
 sjekk('poeng: 10 + 10 innan 2 s', poengForSvar(true, 1500, 0).poeng === 20);
 sjekk('poeng: 10 + 5 innan 4 s', poengForSvar(true, 3500, 0).poeng === 15);

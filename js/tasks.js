@@ -115,41 +115,49 @@ export function dagensDato(fremoverDager = 0) {
 export function dagligSett(dato, antall = 25) {
   const rng = rngFromString('gangetabell:' + dato + ':' + antall);
   const andel = { direkte: 0.40, hoyre: 0.14, venstre: 0.10, sammenligning: 0.16, rekke: 0.12, produkt: 0.08 };
-  const ant = {};
-  for (const [k, v] of Object.entries(andel)) ant[k] = Math.max(1, Math.round(antall * v));
-  ant.direkte += antall - Object.values(ant).reduce((s, v) => s + v, 0);
+  // Jamt fordelt rekkje (ikkje klynger); frøet er datobunde, så rekkja er
+  // stabil for alle gjennom dagen.
+  const fordeling = jamFordeling(andel, antall);
 
   const oppgaver = [];
   const tosifre = shuffled(rng, TØFFE);
   const enkle = shuffled(rng, ENKLE);
   const Neste = () => tosifre.pop() || enkle.pop();
+  const sign = op => (op.type === 'sammenligning' || op.type === 'rekke')
+    ? null
+    : `${Math.min(op.a, op.b)}x${Math.max(op.a, op.b)}`;
+  const historia = [];
+  const forrige = () => (historia.length ? historia[historia.length - 1] : null);
+  const forrige2 = () => (historia.length > 1 ? historia[historia.length - 2] : null);
+  const ette = s => { historia.push(s); if (historia.length > 2) historia.shift(); };
 
-  for (let i = 0; i < ant.direkte; i++) {
-    oppgaver.push(direktOppgave(rng, i % 3 === 0 ? enkle.pop() : Neste()));
+  for (const type of fordeling) {
+    if (type === 'direkte') {
+      let par = (oppgaver.length % 3 === 0 && enkle.length) ? enkle.pop() : Neste();
+      let op = direktOppgave(rng, par), s = sign(op), tel = 0;
+      while (s && (s === forrige() || s === forrige2()) && tel++ < 8) {
+        par = Neste(); op = direktOppgave(rng, par); s = sign(op);
+      }
+      ette(s); oppgaver.push(op);
+    } else if (type === 'hoyre' || type === 'venstre') {
+      let par = Neste(), op = manglendeFaktor(rng, par[0], par[1], type), s = sign(op), tel = 0;
+      while (s && (s === forrige() || s === forrige2()) && tel++ < 8) {
+        par = Neste(); op = manglendeFaktor(rng, par[0], par[1], type); s = sign(op);
+      }
+      ette(s); oppgaver.push(op);
+    } else if (type === 'sammenligning') {
+      ette(null); oppgaver.push(sammenligningOppgave(rng));
+    } else if (type === 'rekke') {
+      let op = rekkeFolgeOppgave(rng), tel = 0;
+      const forrigeN = historia.length ? historia[historia.length - 1] : null;
+      while (forrigeN && op.n === forrigeN && tel++ < 8) op = rekkeFolgeOppgave(rng);
+      ette(op.n); oppgaver.push(op);
+    } else if (type === 'produkt') {
+      const innla = PRODUKTER_FLERE_PAR[Math.floor(rng() * PRODUKTER_FLERE_PAR.length)];
+      const op = produktOppgave(rng, innla);
+      ette(`p:${op.produkt}`); oppgaver.push(op);
+    }
   }
-  for (let i = 0; i < ant.hoyre; i++) {
-    const [a, b] = Neste();
-    oppgaver.push(manglendeFaktor(rng, a, b, 'hoyre'));
-  }
-  for (let i = 0; i < ant.venstre; i++) {
-    const [a, b] = Neste();
-    oppgaver.push(manglendeFaktor(rng, a, b, 'venstre'));
-  }
-  for (let i = 0; i < ant.sammenligning; i++) {
-    oppgaver.push(sammenligningOppgave(rng));
-  }
-  for (let i = 0; i < ant.rekke; i++) {
-    oppgaver.push(rekkeFolgeOppgave(rng));
-  }
-  const produkter = shuffled(rng, PRODUKTER_FLERE_PAR);
-  for (let i = 0; i < ant.produkt; i++) {
-    oppgaver.push(produktOppgave(rng, produkter.pop()));
-  }
-
-  const vekt = { direkte: 0, manglende: 1, rekke: 2, sammenligning: 3, produkt: 4 };
-  oppgaver.sort((x, y) => vekt[x.type] - vekt[y.type]
-    || ((x.produkt || 0) - (y.produkt || 0))
-    || (x.n || 0) - (y.n || 0));
   oppgaver.forEach((oppgave, i) => { oppgave.nr = i + 1; });
   return oppgaver;
 }
@@ -215,6 +223,28 @@ export function frittSett(tabell, antall, mastery, seed) {
  * men med vald tabell-filter og type-fordeling. mastery verkar IKKJE inn her.
  * @param {object} spelval {mod, tabell:'blande'|'1'..'10', typar:'alle'|'favoritt'|'direkte'|'manglende'|'produkt'|'sammenligning'|'rekke'|'taffe', seed}
  */
+// Deficit round-robin: vel kvar steg den typen som har største attverande
+// andel (attverande tal / målandel) — spreier overskotet jamt utover i
+// rekkja i staden for å klynge det (「same type oppgåve på rad」).
+function jamFordeling(andel, antall) {
+  const ant = {};
+  for (const [k, v] of Object.entries(andel)) ant[k] = Math.max(1, Math.round(antall * v));
+  ant[Object.keys(andel)[0]] += antall - Object.values(ant).reduce((s, v) => s + v, 0);
+  const namn = Object.keys(andel).filter(k => ant[k] > 0);
+  const resultat = [];
+  for (let pos = 0; pos < antall; pos++) {
+    let best = null, bestV = -1;
+    for (const k of namn) {
+      if (ant[k] <= 0) continue;
+      const v = ant[k] / (andel[k] * antall);
+      if (v > bestV) { bestV = v; best = k; }
+    }
+    ant[best] -= 1;
+    resultat.push(best);
+  }
+  return resultat;
+}
+
 export function miniSett(spelval, seed, antall = 100, mastery = null) {
   if (spelval.typar === 'favoritt' && mastery) {
     return frittSett(spelval.tabell, antall, mastery, seed);
@@ -248,15 +278,7 @@ export function miniSett(spelval, seed, antall = 100, mastery = null) {
   const fordeling = [];
   if (typar === 'alle') {
     const andel = { direkte: 0.40, hoyre: 0.14, venstre: 0.10, sammenligning: 0.16, rekke: 0.12, produkt: 0.08 };
-    const ant = {};
-    for (const [k, v] of Object.entries(andel)) ant[k] = Math.max(1, Math.round(antall * v));
-    ant.direkte += antall - Object.values(ant).reduce((s, v) => s + v, 0);
-    // Round-robin blandar saman typane — sorterte blokker (alle direktes først)
-    // oppfattast som «same oppgåve mange gongar på rad».
-    const køyr = Object.entries(andel).map(([k]) => [k, ant[k]]);
-    while (køyr.some(([, n]) => n > 0)) {
-      for (const p of køyr) if (p[1] > 0) { fordeling.push(p[0]); p[1] -= 1; }
-    }
+    fordeling.push(...jamFordeling(andel, antall));
   } else if (typar === 'favoritt') {
     // kvar 5. — ikkje Deterministisk: manglande blandast inn tilfeldig.
     for (let i = 0; i < antall; i++) fordeling.push(rng() < 0.2 ? 'manglende' : 'direkte');

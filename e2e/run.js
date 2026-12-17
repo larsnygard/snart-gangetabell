@@ -379,7 +379,11 @@ const sjekk = (namn, sann, detalj = '') => {
   });
   sjekk('oppgåva får plass på 390×780 utan scroll', !høyde.scrollebar, JSON.stringify(høyde));
   sjekk('oppgavetext ≥ 44 px', høyde.fontstorleik >= 44, String(høyde.fontstorleik));
-  const tastHøgd = await page.evaluate(() => document.querySelector('.tast').getBoundingClientRect().height);
+  // Måler svarknapp-høgda for oppgåva som visast (tal-tastatur ved
+  // rekneoppgåver, samanlikningsknappar ved samanlikning — begge ≥ 56 px).
+  const tastHøgd = await page.evaluate(() => Math.max(...['.tast', '.slå-velg']
+    .flatMap(s => [...document.querySelectorAll(s)].map(el => el.getBoundingClientRect().height))
+    .filter(h => h > 0)));
   sjekk('tastatur ≥ 56 px høg', tastHøgd >= 56, String(tastHøgd));
 
   // ---------- tabellnavn: ingen personleg info kravast ----------
