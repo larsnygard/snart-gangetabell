@@ -271,6 +271,7 @@ const sjekk = (namn, sann, detalj = '') => {
   await page.selectOption('#fritt-modus', 'tel');
   sjekk('tel: tidsfeltet kjem fram', await page.locator('#felt-tidtotal').isVisible());
   await page.selectOption('#fritt-tidtotal', '30');
+  await page.selectOption('#fritt-typar', 'direkte');
   await page.click('#knapp-start-fritt');
   sjekk('minispel startar i spillskjermen', await page.locator('#skjerm-spill').isVisible());
   const miniTel = await page.evaluate(async () => {
@@ -298,7 +299,7 @@ const sjekk = (namn, sann, detalj = '') => {
     }
     // tel: tida går ut etter 30 s → resultatskjermen skal kome av seg sjølv.
     const start = Date.now();
-    while (document.getElementById('skjerm-resultat').hidden && Date.now() - start < 25000) await vent(300);
+    while (document.getElementById('skjerm-resultat').hidden && Date.now() - start < 34000) await vent(300);
     return {
       logg,
       resultat: !document.getElementById('skjerm-resultat').hidden,

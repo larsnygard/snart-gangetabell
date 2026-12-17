@@ -178,15 +178,30 @@ export function frittSett(tabell, antall, mastery, seed) {
   });
   const total = vekter.reduce((s, v) => s + v, 0);
   const oppgaver = [];
+  // Vekta val gjer at svake punkt kjem oftare — men dei må IKKJE kome i
+  // rekkje. Hugs dei siste valde para og val vekk frå dei (variasjon).
+  const vindauge = Math.min(5, Math.max(1, alle.length - 1));
+  const sist = [];
   for (let i = 0; i < antall; i++) {
-    let r = rng() * total;
-    let idx = alle.length - 1;
-    for (let j = 0; j < vekter.length; j++) {
-      r -= vekter[j];
-      if (r <= 0) { idx = j; break; }
+    let idx = null;
+    for (let forsøk = 0; forsøk < 12 && idx === null; forsøk++) {
+      let r = rng() * total;
+      let valgt = alle.length - 1;
+      for (let j = 0; j < vekter.length; j++) {
+        r -= vekter[j];
+        if (r <= 0) { idx = valgt = j; break; }
+      }
+      if (!sist.includes(valgt)) idx = valgt;
+      else idx = null;
     }
+    if (idx === null) idx = Math.floor(rng() * alle.length);
+    sist.push(idx);
+    if (sist.length > vindauge) sist.shift();
     const [a, b] = alle[idx];
-    const t = (i % 5 === 4) ? 'manglende' : pick(rng, ['direkte', 'direkte', 'manglende']);
+    const sistType = i > 0 ? oppgaver[i - 1].type : null;
+    let t = (i % 5 === 4) ? 'manglende' : pick(rng, ['direkte', 'direkte', 'manglende']);
+    // Byt slag når same oppgåvetype kom sist (variasjon i slaget òg).
+    if (t === sistType) t = t === 'direkte' ? 'manglende' : 'direkte';
     oppgaver.push(t === 'manglende'
       ? manglendeFaktor(rng, a, b, rng() < 0.5 ? 'hoyre' : 'venstre')
       : direktOppgave(rng, [a, b]));
@@ -236,9 +251,15 @@ export function miniSett(spelval, seed, antall = 100, mastery = null) {
     const ant = {};
     for (const [k, v] of Object.entries(andel)) ant[k] = Math.max(1, Math.round(antall * v));
     ant.direkte += antall - Object.values(ant).reduce((s, v) => s + v, 0);
-    for (const k of Object.keys(ant)) for (let i = 0; i < ant[k]; i++) fordeling.push(k);
+    // Round-robin blandar saman typane — sorterte blokker (alle direktes først)
+    // oppfattast som «same oppgåve mange gongar på rad».
+    const køyr = Object.entries(andel).map(([k]) => [k, ant[k]]);
+    while (køyr.some(([, n]) => n > 0)) {
+      for (const p of køyr) if (p[1] > 0) { fordeling.push(p[0]); p[1] -= 1; }
+    }
   } else if (typar === 'favoritt') {
-    for (let i = 0; i < antall; i++) fordeling.push(i % 5 === 4 ? 'manglende' : 'direkte');
+    // kvar 5. — ikkje Deterministisk: manglande blandast inn tilfeldig.
+    for (let i = 0; i < antall; i++) fordeling.push(rng() < 0.2 ? 'manglende' : 'direkte');
   } else if (typar === 'taffe') {
     for (let i = 0; i < antall; i++) fordeling.push('direkte');
   } else {
@@ -247,28 +268,50 @@ export function miniSett(spelval, seed, antall = 100, mastery = null) {
 
   const produkter = shuffled(rng, flerePar);
   const oppgaver = [];
+  // Signatur på factaparet — brukast mot nabo-duplikat (same oppgåve rett etter kvarandre).
+  const sign = op => (op.type === 'sammenligning' || op.type === 'rekke')
+    ? null
+    : `${Math.min(op.a, op.b)}x${Math.max(op.a, op.b)}`;
+  const historia = [];
+  const forrige = () => (historia.length ? historia[historia.length - 1] : null);
+  const forrige2 = () => (historia.length > 1 ? historia[historia.length - 2] : null);
+  const ette = s => { historia.push(s); if (historia.length > 2) historia.shift(); };
+
   for (const type of fordeling) {
     if (type === 'direkte') {
-      oppgaver.push(direktOppgave(rng, typar === 'taffe' ? NesteTøff() : Neste()));
-    } else if (type === 'hoyre' || type === 'venstre') {
-      const [a, b] = Neste();
-      oppgaver.push(manglendeFaktor(rng, a, b, type));
-    } else if (type === 'manglende') {
-      const [a, b] = Neste();
-      oppgaver.push(manglendeFaktor(rng, a, b, rng() < 0.5 ? 'hoyre' : 'venstre'));
+      const velg = typar === 'taffe' ? NesteTøff : Neste;
+      let par = velg(), op = direktOppgave(rng, par), s = sign(op), tel = 0;
+      while (s && (s === forrige() || s === forrige2()) && tel++ < 8) {
+        par = velg(); op = direktOppgave(rng, par); s = sign(op);
+      }
+      ette(s); oppgaver.push(op);
+    } else if (type === 'hoyre' || type === 'venstre' || type === 'manglende') {
+      // Side velst først (manglende: tilfeldi side), para med same facta
+      // som dei to siste (normalisert rekkjefølgje) prøvast vekk frå.
+      const side = (type === 'manglende') ? (rng() < 0.5 ? 'hoyre' : 'venstre') : type;
+      const velg = typar === 'taffe' ? NesteTøff : Neste;
+      let par = velg(), op = manglendeFaktor(rng, par[0], par[1], side), s = sign(op), tel = 0;
+      while (s && (s === forrige() || s === forrige2()) && tel++ < 8) {
+        par = velg(); op = manglendeFaktor(rng, par[0], par[1], side); s = sign(op);
+      }
+      ette(s); oppgaver.push(op);
     } else if (type === 'sammenligning') {
-      oppgaver.push(sammenligningOppgave(rng));
+      const op = sammenligningOppgave(rng);
+      ette(null); oppgaver.push(op);
     } else if (type === 'rekke') {
-      oppgaver.push(rekkeFolgeOppgave(rng));
+      // Unngå same gangen to rekker i hop (n i forrige rekkje).
+      let op = rekkeFolgeOppgave(rng), tel = 0;
+      const forrigeN = historia.length ? historia[historia.length - 1] : null;
+      while (forrigeN && op.n === forrigeN && tel++ < 8) op = rekkeFolgeOppgave(rng);
+      ette(op.n); oppgaver.push(op);
     } else if (type === 'produkt') {
       const innla = produkter.length ? produkter.pop() : (flerePar[0] || { p: 12, par: [[2, 6], [3, 4]] });
-      oppgaver.push(produktOppgave(rng, innla));
+      const op = produktOppgave(rng, innla);
+      ette(`p:${op.produkt}`); oppgaver.push(op);
     }
   }
-  const vekt = { direkte: 0, manglende: 1, rekke: 2, sammenligning: 3, produkt: 4 };
-  oppgaver.sort((x, y) => vekt[x.type] - vekt[y.type]
-    || ((x.produkt || 0) - (y.produkt || 0))
-    || (x.n || 0) - (y.n || 0));
+  // Rekkjefølgja er allereie variert (round-robin + mot nabo-duplikat) —
+  // sortering etter type/produkt ville gjeve dei like oppgåvene i klynger.
   oppgaver.forEach((oppgave, i) => { oppgave.nr = i + 1; });
   return oppgaver;
 }

@@ -1,7 +1,7 @@
 /* xtab — service worker. App shell, cache-first.
    KJØRELEIGE: Any asset change → bump VERSION (og halde den i tråd med
    js/version.js: cache-taggen er v<versjon>-<build>). */
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 const BUILD = '1';
 const CACHE = 'xtab-v' + APP_VERSION + '-' + BUILD;
 

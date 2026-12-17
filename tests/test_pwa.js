@@ -190,6 +190,34 @@ const f = frittSett('7', 12, { '7x8': { riktige: 0, feil: 9, snittTid: 0 } }, 't
 sjekk('fritt sett: valt antall', f.length === 12);
 sjekk('fritt sett: alle oppgåver inneheld tabell 7', f.every(o => o.a === 7 || o.b === 7 || o.type === 'sammenligning'));
 
+// Variasjon: same oppgåve skal aldri kome att aftan om kvarandre.
+const { miniSett } = await import(join(ROT, 'js/tasks.js'));
+const { normaliserSpelval } = await import(join(ROT, 'js/games.js'));
+const signatur = o => (o.type === 'sammenligning' || o.type === 'rekke')
+  ? `${o.type}:${o.n ?? ''}`
+  : `${o.type}:${Math.min(o.a, o.b)}x${Math.max(o.a, o.b)}`;
+for (const [namn, val, maxUnike] of [
+  ['alle', { mod: 'tel', typar: 'alle', tabell: 'blande', tidS: 60 }, 40],
+  ['direkte-tabell', { mod: 'beste', typar: 'direkte', tabell: '7', tidPerS: 5 }, 10],
+  ['tøffe', { mod: 'trepp', typar: 'taffe', tabell: 'blande', startS: 10 }, 10],
+]) {
+  const s = normaliserSpelval(val);
+  for (const [seedA, seedB] of [['frø-1', 100], ['frø-2', 60], ['frø-3', 200]]) {
+    const sett = miniSett(s, seedA, seedB);
+    let nabo = 0;
+    for (let i = 1; i < sett.length; i++) if (signatur(sett[i]) === signatur(sett[i - 1])) nabo++;
+    sjekk(`variasjon (${namn} ${seedA}): ingen like oppgåver i rekkje`, nabo === 0, `naboDup=${nabo}`);
+    sjekk(`variasjon (${namn} ${seedA}): flest mogleg unike`, new Set(sett.map(signatur)).size >= maxUnike, `unik=${new Set(sett.map(signatur)).size}/${seedB}`);
+  }
+  const a = miniSett(s, 'frø-A', 40).map(signatur).join(',');
+  const b = miniSett(s, 'frø-B', 40).map(signatur).join(',');
+  sjekk(`variasjon (${namn}): ulikt innhald for ulike frø`, a !== b);
+  const fV = frittSett('7', 30, { '7x8': { riktige: 0, feil: 9, snittTid: 0 } }, 'frø-f');
+  let fNabo = 0;
+  for (let i = 1; i < fV.length; i++) if (signatur(fV[i]) === signatur(fV[i - 1])) fNabo++;
+  sjekk('variasjon (favorittøving): ingen like oppgåver i rekkje', fNabo === 0, `naboDup=${fNabo}`);
+}
+
 sjekk('poeng: 10 + 10 innan 2 s', poengForSvar(true, 1500, 0).poeng === 20);
 sjekk('poeng: 10 + 5 innan 4 s', poengForSvar(true, 3500, 0).poeng === 15);
 sjekk('poeng: berre 10 over 4 s', poengForSvar(true, 5000, 0).poeng === 10);
