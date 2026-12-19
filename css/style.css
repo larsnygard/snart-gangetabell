@@ -214,16 +214,44 @@ h3 { margin: 1rem 0 .3rem; font-size: 1rem; }
 }
 .navn-rad { display: flex; gap: .5rem; }
 .navn-rad input { flex: 1; }
-#fritt-reglar { font-size: .92rem; color: #4a5f82; margin: .5rem 0 .2rem; }
-.preset-boks { margin-top: 1rem; }
-.preset-boks h3 { font-size: 1rem; margin: 0 0 .4rem; }
-.preset-radd { display: flex; flex-wrap: wrap; gap: .45rem; }
-.preset-knapp {
-  min-height: 44px; padding: .35rem .8rem; border-radius: 999px; cursor: pointer;
-  border: 2px solid #c4d4ec; background: #eef4fd; color: var(--blekk);
-  font-weight: 700; font-size: .92rem;
+/* Fire modusknappar — éin stor knapp per modus (≥56 px touch) */
+.modus-radd {
+  display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-top: .6rem;
 }
-.preset-knapp:active { transform: scale(.96); }
+.modus-knapp {
+  display: flex; flex-direction: column; align-items: center; gap: .2rem;
+  min-height: 96px; padding: .7rem .5rem; border-radius: 18px; cursor: pointer;
+  border: 2px solid #c4d4ec; background: #eef4fd; color: var(--blekk);
+  font-weight: 800; font-size: 1.06rem; text-align: center;
+}
+.modus-knapp:active { transform: translateY(2px); background: #dcebfb; }
+.modus-ikon { font-size: 1.8rem; line-height: 1; }
+.modus-ting { font-weight: 600; font-size: .78rem; color: #5b6b82; }
+.fritt-rekord { min-height: 1.2em; margin: .5rem 0 0; color: #8a6d1d; font-weight: 700; }
+
+/* Delte filter: tabell-chips 1–10 + typevelgar (felles for alle modusane) */
+.filter-boks {
+  margin-top: .9rem; border: 2px dashed #c4d4ec; border-radius: 14px;
+  padding: .6rem .8rem .2rem;
+}
+.filter-boks legend { font-weight: 800; font-size: .95rem; padding: 0 .4rem; }
+.tabell-chips { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .35rem; }
+.tabell-chip {
+  min-width: 56px; min-height: 56px; border-radius: 14px; cursor: pointer;
+  border: 2px solid #c4d4ec; background: #f4f8fe; color: var(--blekk);
+  font-weight: 800; font-size: 1.25rem;
+}
+.tabell-chip[aria-pressed="true"] {
+  background: var(--blå); border-color: var(--blå-mørk); color: #fff;
+}
+
+/* «Ferdig» for chill (ingen tidspress — spelaren avsluttar sjølv) */
+.ferdig-knapp {
+  width: 100%; min-height: 60px; margin-top: .6rem;
+  border-radius: 16px; cursor: pointer; border: none;
+  background: var(--grøn); color: #fff; font-weight: 800; font-size: 1.2rem;
+}
+.ferdig-knapp:active { transform: translateY(2px); }
 
 /* ---------- Avatar-modal (full storleik + nedlasting) ---------- */
 #dlg-avatar .avatar-modal { padding: 1rem; text-align: center; }

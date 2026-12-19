@@ -101,8 +101,14 @@ for (const k of ['nn', 'nb', 'se', 'en']) sjekk(`språkkatalog loc/${k}.json gyl
   const htmlKeys = [...html.matchAll(/data-i18n(?:-[a-z]+)?="([^"]+)"/g)].map(m => m[1]);
   const jsKelder = ['js/main.js', 'js/ui.js'].map(les).join('\n');
   const jsKeys = [...jsKelder.matchAll(/\bt\('([a-zøåæ.]+)'/g)].map(m => m[1]);
-  const manglar = [...new Set([...htmlKeys, ...jsKeys])].filter(k => !(k in nn));
+  // Dynamiske prefiks ('fritt.' + mod) slår opp modusar/årsker — utvida eksplisitt.
+  const { MODAR: M, ARSKER: A } = { MODAR: ['minutt', 'feilfri', 'tjue', 'chill'], ARSKER: ['tidsslutt', 'feil', 'ferdig'] };
+  const dynKeys = [...M.flatMap(m => [`fritt.${m}`, `fritt.${m}.ikon`, `fritt.${m}.ting`]),
+                   ...A.map(a => `fritt.arsak.${a}`)];
+  const manglar = [...new Set([...htmlKeys, ...jsKeys.filter(k => !k.endsWith('.')), ...dynKeys])].filter(k => !(k in nn));
   sjekk('alle i18n-nøklar dekte i nn.json', manglar.length === 0, manglar.join(', '));
+  const modarKjelde = (les('js/games.js').match(/export const MODAR = \[([^\]]+)\]/) || ['', ''])[1];
+  sjekk('modusar i games.js = test-dekka modusar', modarKjelde.replace(/['"\s]/g, '') === M.join(','), modarKjelde);
   // Alle fire katalogane har same nøkelsett som nn.
   for (const k of ['nb', 'se', 'en']) {
     const d = JSON.parse(les(`loc/${k}.json`));
@@ -192,16 +198,17 @@ sjekk('fritt sett: alle oppgåver inneheld tabell 7', f.every(o => o.a === 7 || 
 
 // Variasjon: same oppgåve skal aldri kome att aftan om kvarandre.
 const { miniSett } = await import(join(ROT, 'js/tasks.js'));
-const { normaliserSpelval } = await import(join(ROT, 'js/games.js'));
+const { normaliserFilter, MODAR } = await import(join(ROT, 'js/games.js'));
+sjekk('fire modusar: minutt/feilfri/tjue/chill', MODAR.join(',') === 'minutt,feilfri,tjue,chill', MODAR.join(','));
 const signatur = o => (o.type === 'sammenligning' || o.type === 'rekke')
   ? `${o.type}:${o.n ?? ''}`
   : `${o.type}:${Math.min(o.a, o.b)}x${Math.max(o.a, o.b)}`;
 for (const [namn, val, maxUnike] of [
-  ['alle', { mod: 'tel', typar: 'alle', tabell: 'blande', tidS: 60 }, 40],
-  ['direkte-tabell', { mod: 'beste', typar: 'direkte', tabell: '7', tidPerS: 5 }, 10],
-  ['tøffe', { mod: 'trepp', typar: 'taffe', tabell: 'blande', startS: 10 }, 10],
+  ['alle', { mod: 'minutt', typar: 'alle', tabellar: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }, 40],
+  ['direkte-tabell', { mod: 'feilfri', typar: 'direkte', tabellar: [7] }, 10],
+  ['tøffe', { mod: 'tjue', typar: 'taffe', tabellar: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }, 10],
 ]) {
-  const s = normaliserSpelval(val);
+  const s = { mod: val.mod, ...normaliserFilter(val) };
   for (const [seedA, seedB] of [['frø-1', 100], ['frø-2', 60], ['frø-3', 200]]) {
     const sett = miniSett(s, seedA, seedB);
     let nabo = 0;

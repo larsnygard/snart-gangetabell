@@ -74,6 +74,7 @@
     <div class="klargjering" id="klargjoring">
       <div class="tallfelt" id="tallfelt" role="grid" data-i18n-aria="spill.tall.aria" aria-label="Talltastatur"></div>
       <button class="svar-knapp" id="knapp-svar" data-i18n="spill.svar">Svar</button>
+      <button class="ferdig-knapp" id="knapp-ferdig" hidden data-i18n="fritt.ferdig">✔ Ferdig</button>
     </div>
   </section>
 
@@ -96,83 +97,33 @@
     </div>
   </section>
 
-  <!-- FRITEIERNING / SPELL -->
+  <!-- FRITTREINING: fire modusknappar + eitt delt filter -->
   <section class="skjerm" id="skjerm-fritt-oppsett" hidden data-i18n-aria="fritt.aria" aria-label="Fritrening">
     <div class="kort">
       <h2 data-i18n="fritt.tittel">🏋️ Fritrening</h2>
-      <p class="lemning" data-i18n="fritt.ledd">Øv i ditt eige tempo — eller vel ein spelmodus med fart og poeng.</p>
-      <label class="felt">
-        <span data-i18n="fritt.modus">Korleis vil du spele?</span>
-        <select id="fritt-modus" data-i18n-aria="fritt.modus.aria" aria-label="Spelmodus">
-          <option value="kvar" data-i18n="fritt.mod.kvar" selected>Eige tempo (øving)</option>
-          <option value="tel" data-i18n="fritt.mod.tel">⏱ Flest mogleg rette på tid</option>
-          <option value="beste" data-i18n="fritt.mod.beste">💥 Éin feil = spelet er slutt</option>
-          <option value="trepp" data-i18n="fritt.mod.trepp">📉 Synkande tid per oppgåve</option>
-        </select>
-      </label>
-      <label class="felt">
-        <span data-i18n="fritt.tabell">Kva tabell?</span>
-        <select id="fritt-tabell" data-i18n-aria="fritt.tabell.aria" aria-label="Vel tabell">
-          <option value="blande" data-i18n="fritt.blande" selected>Blande (1–10)</option>
-        </select>
-      </label>
-      <label class="felt">
-        <span data-i18n="fritt.typar">Kva type oppgåver?</span>
-        <select id="fritt-typar" data-i18n-aria="fritt.typar.aria" aria-label="Type oppgåver">
-          <option value="alle" data-i18n="fritt.typ.alle" selected>Alle typar (blanding)</option>
-          <option value="favoritt" data-i18n="fritt.typ.favoritt">Berre tabellpar (toner svake punkt)</option>
-          <option value="direkte" data-i18n="fritt.typ.direkte">Direkte: 6 × 7 = ?</option>
-          <option value="manglende" data-i18n="fritt.typ.manglende">Manglande faktor: 6 × ? = 42</option>
-          <option value="sammenligning" data-i18n="fritt.typ.sammenligning">Kven er størst? 6 × 7 ○ 8 × 5</option>
-          <option value="rekke" data-i18n="fritt.typ.rekke">Rekkjer: 3, 6, 9, …?</option>
-          <option value="produkt" data-i18n="fritt.typ.produkt">Produktjakta: ? × ? = 24</option>
-          <option value="taffe" data-i18n="fritt.typ.taffe">Berre tøffe fakta (6–9)</option>
-        </select>
-      </label>
-      <label class="felt" id="felt-antall">
-        <span data-i18n="fritt.antall">Kor mange oppgåver?</span>
-        <select id="fritt-antall" data-i18n-aria="fritt.antall.aria" aria-label="Tal på oppgåver">
-          <option value="10">10</option>
-          <option value="20" selected>20</option>
-          <option value="30">30</option>
-        </select>
-      </label>
-      <label class="felt" id="felt-tidtotal" hidden>
-        <span data-i18n="fritt.tidtotal">Kor lang tid?</span>
-        <select id="fritt-tidtotal" data-i18n-aria="fritt.tidtotal.aria" aria-label="Total tid">
-          <option value="30" data-i18n="fritt.tid.30">30 sekund</option>
-          <option value="60" data-i18n="fritt.tid.60" selected>1 minutt</option>
-          <option value="120" data-i18n="fritt.tid.120">2 minutt</option>
-          <option value="180" data-i18n="fritt.tid.180">3 minutt</option>
-          <option value="300" data-i18n="fritt.tid.300">5 minutt</option>
-        </select>
-      </label>
-      <label class="felt" id="felt-tidper" hidden>
-        <span data-i18n="fritt.tidper">Tid per oppgåve</span>
-        <select id="fritt-tidper" data-i18n-aria="fritt.tidper.aria" aria-label="Tid per oppgåve">
-          <option value="3">3</option>
-          <option value="5">5</option>
-          <option value="10" selected>10</option>
-          <option value="15">15</option>
-          <option value="20">20</option>
-          <option value="30">30</option>
-        </select>
-      </label>
-      <label class="felt" id="felt-starttid" hidden>
-        <span data-i18n="fritt.starttid">Tid på første oppgåve (minkar éitt sekund for kvar)</span>
-        <select id="fritt-starttid" data-i18n-aria="fritt.starttid.aria" aria-label="Starttid per oppgåve">
-          <option value="8">8</option>
-          <option value="10" selected>10</option>
-          <option value="12">12</option>
-          <option value="15">15</option>
-        </select>
-      </label>
-      <p class="lemning" id="fritt-reglar"></p>
-      <button class="cta" id="knapp-start-fritt" data-i18n="fritt.start">▶ Begynn</button>
-      <div class="preset-boks">
-        <h3 data-i18n="fritt.preset">🎯 Føredefinerte spel</h3>
-        <div class="preset-radd" id="preset-radd" data-i18n-aria="fritt.preset.aria" aria-label="Føredefinerte spel"></div>
-      </div>
+      <p class="lemning" data-i18n="fritt.ledd">Vel ein modus — trette opp att! Fritreninga rører ikkje nivået eller galleriet ditt.</p>
+      <div class="modus-radd" id="modus-radd" data-i18n-aria="fritt.modus.aria" aria-label="Fire modusar"></div>
+      <p class="lemning fritt-rekord" id="fritt-rekord"></p>
+      <fieldset class="filter-boks">
+        <legend data-i18n="fritt.filter.tittel">Felles val for alle modusane</legend>
+        <div class="felt">
+          <span data-i18n="fritt.filter.tabell">Kva gangetabellar?</span>
+          <div class="tabell-chips" id="tabell-chips" role="group" data-i18n-aria="fritt.filter.tabell.aria" aria-label="Vel gangetabellar"></div>
+        </div>
+        <label class="felt">
+          <span data-i18n="fritt.typar">Kva type oppgåver?</span>
+          <select id="fritt-typar" data-i18n-aria="fritt.typar.aria" aria-label="Type oppgåver">
+            <option value="alle" data-i18n="fritt.typ.alle" selected>Alle typar (blanding)</option>
+            <option value="favoritt" data-i18n="fritt.typ.favoritt">Berre tabellpar (toner svake punkt)</option>
+            <option value="direkte" data-i18n="fritt.typ.direkte">Direkte: 6 × 7 = ?</option>
+            <option value="manglende" data-i18n="fritt.typ.manglende">Manglande faktor: 6 × ? = 42</option>
+            <option value="sammenligning" data-i18n="fritt.typ.sammenligning">Kven er størst? 6 × 7 ○ 8 × 5</option>
+            <option value="rekke" data-i18n="fritt.typ.rekke">Rekkjer: 3, 6, 9, …?</option>
+            <option value="produkt" data-i18n="fritt.typ.produkt">Produktjakta: ? × ? = 24</option>
+            <option value="taffe" data-i18n="fritt.typ.taffe">Berre tøffe fakta (6–9)</option>
+          </select>
+        </label>
+      </fieldset>
       <button class="tilbake" data-att="heim" data-i18n="att.heim">← Heim</button>
     </div>
   </section>

@@ -261,20 +261,31 @@ const sjekk = (namn, sann, detalj = '') => {
   await page.click('#knapp-avbryt');
   await ctx.setOffline(false);
 
-  // ---------- minispel: «tel»-modus (30 s) + «beste» (éin feil = slutt) ----------
+  // ---------- fritreining: modusknappane + Minuttet + Feilfri (ny UI) ----------
   await page.click('#knapp-fritrening');
   sjekk('fritt-oppsettet opnar', await page.locator('#skjerm-fritt-oppsett').isVisible());
-  sjekk('spelmodus-veljaren finst', (await page.locator('#fritt-modus option').count()) === 4);
+  sjekk('fire modusknappar', (await page.locator('#modus-radd .modus-knapp').count()) === 4);
   sjekk('typeveljaren har 8 typar', (await page.locator('#fritt-typar option').count()) === 8);
-  sjekk('føredefinerte spel renderast', (await page.locator('#preset-radd .preset-knapp').count()) >= 8);
-  sjekk('felt for totaltid styrast av modus', await page.locator('#felt-tidtotal').isHidden());
-  await page.selectOption('#fritt-modus', 'tel');
-  sjekk('tel: tidsfeltet kjem fram', await page.locator('#felt-tidtotal').isVisible());
-  await page.selectOption('#fritt-tidtotal', '30');
+  sjekk('ti tabellchips', (await page.locator('#tabell-chips .tabell-chip').count()) === 10);
+  sjekk('alle chips valde i utgangspunktet',
+    (await page.locator('#tabell-chips .tabell-chip[aria-pressed="true"]').count()) === 10);
+  sjekk('inkje gamalt preset-oppsett att', (await page.locator('#preset-radd, #fritt-modus, #knapp-start-fritt').count()) === 0);
+
+  // Delt filter: berre tabell 7 + direkte typar → følgjer med i alle modusane.
+  await page.evaluate(() => {
+    const chips = [...document.querySelectorAll('.tabell-chip')];
+    chips.forEach(c => c.setAttribute('aria-pressed', c.dataset.tabell === '7' ? 'true' : 'false'));
+  });
   await page.selectOption('#fritt-typar', 'direkte');
-  await page.click('#knapp-start-fritt');
-  sjekk('minispel startar i spillskjermen', await page.locator('#skjerm-spill').isVisible());
-  const miniTel = await page.evaluate(async () => {
+
+  // «Minuttet»: 60 s nedteljing → tida ute → resultatskjerm.
+  await page.click('#modus-radd .modus-knapp[data-mod="minutt"]');
+  sjekk('minutt-økt startar i spillskjermen', await page.locator('#skjerm-spill').isVisible());
+  sjekk('ingen per-oppgåve-tidsbar i fritreining',
+    await page.evaluate(() => getComputedStyle(document.getElementById('tidsbar')).visibility === 'hidden'));
+  const minuttTopp = await page.evaluate(() => document.getElementById('framsteg').textContent);
+  sjekk('minutt: nedteljing frå 60 s', /⏳\s*1 min 00 sek/.test(minuttTopp), minuttTopp);
+  const minutt = await page.evaluate(async () => {
     const tast = (t) => {
       const b = [...document.querySelectorAll('.tast')].find(x => x.textContent === t);
       if (b) b.click();
@@ -287,7 +298,7 @@ const sjekk = (namn, sann, detalj = '') => {
     };
     const logg = [];
     const t0 = Date.now();
-    for (let runde = 0; runde < 30; runde++) {
+    for (let runde = 0; runde < 60; runde++) {
       if (!document.getElementById('skjerm-resultat').hidden) break;
       const op = document.getElementById('oppgave');
       const v = svarFor(op);
@@ -295,73 +306,102 @@ const sjekk = (namn, sann, detalj = '') => {
       for (const d of v) tast(d);
       document.getElementById('knapp-svar').click();
       await vent(1100);
-      if (Date.now() - t0 > 34000) break;
+      if (Date.now() - t0 > 64000) break;
     }
-    // tel: tida går ut etter 30 s → resultatskjermen skal kome av seg sjølv.
+    // tida ute (60 s) → resultatskjermen skal kome av seg sjølv
     const start = Date.now();
-    while (document.getElementById('skjerm-resultat').hidden && Date.now() - start < 34000) await vent(300);
+    while (document.getElementById('skjerm-resultat').hidden && Date.now() - start < 20000) await vent(300);
     return {
       logg,
       resultat: !document.getElementById('skjerm-resultat').hidden,
       kort: document.getElementById('resultat-kort').textContent,
       att: !!document.getElementById('knapp-mini-att'),
-      nedteljing: document.getElementById('framsteg').textContent,
     };
   });
-  sjekk('tel: spelar utan fastkjøring', !miniTel.logg.some(l => l.feil), JSON.stringify(miniTel.logg.slice(-2)));
-  sjekk('tel: nedteljinga viser attverande tid', /⏱\s*\d/.test(miniTel.nedteljing), miniTel.nedteljing);
-  sjekk('tel: tida ute → resultatskjerm', miniTel.resultat && /tida er ute/.test(miniTel.kort), miniTel.kort.slice(0, 140));
-  sjekk('resultatet har poeng', /\d+ p/.test(miniTel.kort), miniTel.kort.slice(0, 80));
-  sjekk('«Spel eine gong til» finst', miniTel.att);
+  sjekk('minutt: spelar utan fastkjøring', !minutt.logg.some(l => l.feil), JSON.stringify(minutt.logg.slice(-2)));
+  sjekk('minutt: tida ute → resultatskjerm', minutt.resultat && /tida er ute/.test(minutt.kort), minutt.kort.slice(0, 140));
+  sjekk('minutt: poengsum i kortet', /poeng/i.test(minutt.kort) && /\d+\s*p/.test(minutt.kort), minutt.kort.slice(0, 120));
+  sjekk('resultat: «Spel eine gong til» startar ny økt', minutt.att);
   await page.click('#knapp-mini-att');
-  sjekk('«Spel eine gong til» startar ny økt', await page.locator('#skjerm-spill').isVisible());
-  const telFeil = await page.evaluate(async () => {
-    const vent = (ms) => new Promise(r => setTimeout(r, ms));
-    const tast = (t) => {
-      const b = [...document.querySelectorAll('.tast')].find(x => x.textContent === t);
-      if (b) b.click();
-    };
-    for (const d of '999') tast(d); // bevisst feil (svaret er 1–81)
-    document.getElementById('knapp-svar').click();
-    await vent(2600); // fasiten tek 2,3 s før «prøv om att»-trekken kjem
-    return {
-      spelFortsatt: document.getElementById('skjerm-resultat').hidden && !document.getElementById('skjerm-spill').hidden,
-      prøvIgjen: /prøv|Prøv/i.test(document.getElementById('tilbakemelding').textContent),
-    };
-  });
-  sjekk('tel toler feil — spelet går vidare', telFeil.spelFortsatt, JSON.stringify(telFeil));
-  sjekk('tel: feil gir «prøv om att»-trekk', telFeil.prøvIgjen, JSON.stringify(telFeil));
+  sjekk('att-spel startar ny økt', await page.locator('#skjerm-spill').isVisible());
   await page.click('#knapp-avbryt');
   sjekk('avbrot går heim', await page.locator('#skjerm-heim').isVisible());
 
-  // «beste»: éin feil = slutt
+  // «Feilfri»: éin feil stoppar økta — fasit kort, så resultatskjerm.
   await page.click('#knapp-fritrening');
-  await page.selectOption('#fritt-modus', 'beste');
-  sjekk('beste: felt for tid per oppgåve kjem fram', await page.locator('#felt-tidper').isVisible());
-  await page.selectOption('#fritt-tidper', '5');
-  await page.click('#knapp-start-fritt');
-  const beste = await page.evaluate(async () => {
-    const vent = (ms) => new Promise(r => setTimeout(r, ms));
+  await page.click('#modus-radd .modus-knapp[data-mod="feilfri"]');
+  const feilfri = await page.evaluate(async () => {
     const tast = (t) => {
       const b = [...document.querySelectorAll('.tast')].find(x => x.textContent === t);
       if (b) b.click();
     };
-    for (const d of '999') tast(d); // bevisst feil → éin feil = slutt
+    const vent = (ms) => new Promise(r => setTimeout(r, ms));
+    const svarFor = (el) => {
+      const t = el.textContent.trim();
+      const m = t.match(/^(\d+)\s*×\s*(\d+)\s*=\s*\?$/);
+      return m ? String(+m[1] * +m[2]) : null;
+    };
+    // eitt rett svar → teljing «1 på rad» med eld
+    const v1 = svarFor(document.getElementById('oppgave'));
+    for (const d of v1) tast(d);
+    document.getElementById('knapp-svar').click();
+    await vent(1100);
+    const teljing = {
+      rekke: document.getElementById('spill-rekke').textContent,
+      framsteg: document.getElementById('framsteg').textContent,
+    };
+    // så bevisst feil → økta er slutt
+    for (const d of '999') tast(d);
     document.getElementById('knapp-svar').click();
     const start = Date.now();
-    while (document.getElementById('skjerm-resultat').hidden && Date.now() - start < 6000) await vent(200);
+    while (document.getElementById('skjerm-resultat').hidden && Date.now() - start < 8000) await vent(200);
+    return {
+      teljing,
+      resultat: !document.getElementById('skjerm-resultat').hidden,
+      kort: document.getElementById('resultat-kort').textContent,
+    };
+  });
+  sjekk('feilfri: teljer rekkja (eld + «1 på rad»)',
+    /🔥1/.test(feilfri.teljing.rekke) && /1 på rad/.test(feilfri.teljing.framsteg), JSON.stringify(feilfri.teljing));
+  sjekk('feilfri: éin feil → resultat «du svarte feil»',
+    feilfri.resultat && /du svarte feil/.test(feilfri.kort), feilfri.kort.slice(0, 140));
+  sjekk('feilfri: namn på modusen i kortet', /Feilfri/.test(feilfri.kort), feilfri.kort.slice(0, 80));
+  const heimFritt = await page.locator('#skjerm-fritt-oppsett .tilbake');
+  await page.click('#knapp-mini-heim');
+  sjekk('resultat «Heim» går til fritreningsoppsettet', await page.locator('#skjerm-fritt-oppsett').isVisible());
+  sjekk('rekordtekst visast etter sloge rekord',
+    /Beste:/.test(await page.locator('#fritt-rekord').textContent()), await page.locator('#fritt-rekord').textContent());
+  await heimFritt.click();
+  sjekk('att på heimen', await page.locator('#skjerm-heim').isVisible());
+
+  // «Chill»: ingi klokke, «Ferdig»-knapp, fasit = rette/feil.
+  await page.click('#knapp-fritrening');
+  await page.click('#modus-radd .modus-knapp[data-mod="chill"]');
+  sjekk('chill: «Ferdig»-knappen er synleg', await page.locator('#knapp-ferdig').isVisible());
+  const chill = await page.evaluate(async () => {
+    const tast = (t) => {
+      const b = [...document.querySelectorAll('.tast')].find(x => x.textContent === t);
+      if (b) b.click();
+    };
+    const vent = (ms) => new Promise(r => setTimeout(r, ms));
+    const t = document.getElementById('oppgave').textContent.trim();
+    const m = t.match(/^(\d+)\s*×\s*(\d+)\s*=\s*\?$/);
+    for (const d of String(+m[1] * +m[2])) tast(d);
+    document.getElementById('knapp-svar').click();
+    await vent(1100);
+    document.getElementById('knapp-ferdig').click();
+    const start = Date.now();
+    while (document.getElementById('skjerm-resultat').hidden && Date.now() - start < 5000) await vent(200);
     return {
       resultat: !document.getElementById('skjerm-resultat').hidden,
       kort: document.getElementById('resultat-kort').textContent,
     };
   });
-  sjekk('beste: éin feil → resultat «du svarte feil»', beste.resultat && /du svarte feil/.test(beste.kort), beste.kort.slice(0, 140));
-  sjekk('beste: namn på spelet i kortet', /Éin feil = slutt/.test(beste.kort), beste.kort.slice(0, 80));
-  const tilbake = await page.locator('#skjerm-fritt-oppsett .tilbake');
+  sjekk('chill: «Ferdig» → resultat «du trykte»',
+    chill.resultat && /du trykte/.test(chill.kort), chill.kort.slice(0, 140));
+  sjekk('chill: fasiten er antal rette/feil', /1 ✓ · 0 ✗/.test(chill.kort), chill.kort.slice(0, 120));
   await page.click('#knapp-mini-heim');
-  sjekk('resultat «Heim» går til fritreningsoppsettet', await page.locator('#skjerm-fritt-oppsett').isVisible());
-  await tilbake.click();
-  sjekk('att på heimen', await page.locator('#skjerm-heim').isVisible());
+  await page.click('#skjerm-fritt-oppsett .tilbake');
 
   // ---------- skjermstørrelse: oppgåva utan scroll ----------
   await page.goto(URL, { waitUntil: 'networkidle' });

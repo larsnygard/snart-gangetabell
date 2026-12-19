@@ -3,15 +3,15 @@ import { APP_VERSION } from './version.js';
 import { dagensDato, dagligSett } from './tasks.js';
 import { poengForSvar, erKorrekt, takPoeng, SNIPP_4S } from './scoring.js';
 import {
-  MODAR, PRESETS, preset as taPreset, spelvalAvPreset, normaliserSpelval,
-  telTotalMs, tidPerOppgåveMs, spelSett, miniPoeng,
+  MODAR, MINUTT_MS, TJUE_ANTALL, normaliserFilter, filterForSpel,
+  spelSett, fridPoeng, rekordNyckel,
 } from './games.js';
 import { tenketidMs, antallForNivå, kravSnittMs, vurderNivå, TENGETID_S } from './niva.js';
 import { lastPool, avatarUrl, dagAvatar } from './avatar.js';
 import {
   getBruker, setBruker, getDag, settDag, getStreak, registrerFullfort,
   brukFryse, vedKvartalsvis, streakAktiv, getMastery, oppdaterMastery,
-  getNivå, settNivå, getAvatarer, leggTilAvatar, oppdaterMinibest,
+  getNivå, settNivå, getAvatarer, leggTilAvatar, oppdaterMinibest, getMinibest,
   nullstillAlleData,
 } from './store.js';
 import {
@@ -50,7 +50,6 @@ async function boot() {
   const b = getBruker();
   settLydPa(b.innstillinger.lyd !== false);
   oppdaterTopp();
-  byggTabellvalg();
   byggTallfelt();
   oppdaterHeim();
   nedtellingTikk();
@@ -89,7 +88,6 @@ async function byttSpråk(kode) {
   }
   applyStatic();
   oppdaterTopp();
-  byggTabellvalg();
   byggTallfelt();
   if (sisteRender) sisteRender();
 }
@@ -147,49 +145,49 @@ function startDaglig() {
   const dagleg = !(res && res.fullfort); // atterspeling utan poeng
   startØkt(dagligSett(dag, antallForNivå(getNivå())), { fritt: false, dagleg });
 }
-// Fritreninga sine eige innstillingar (veljast på fritt-oppsettet). Hugsast lokalt.
-function spelvalFraSkjerm() {
-  return normaliserSpelval({
-    mod: $('fritt-modus').value,
-    tidS: Number($('fritt-tidtotal').value),
-    startS: Number($('fritt-starttid').value),
-    tidPerS: Number($('fritt-tidper').value),
-    antall: Number($('fritt-antall').value),
-    tabell: $('fritt-tabell').value,
+// ---------- Fritreining: fire modusar + eitt delt filter ----------
+// Delte filter (tabellar + typar) ligg i innstillingane og gjeld alle modusane.
+function filterFraSkjerm() {
+  return normaliserFilter({
+    tabellar: [...document.querySelectorAll('.tabell-chip[aria-pressed="true"]')].map(b => Number(b.dataset.tabell)),
     typar: $('fritt-typar').value,
   });
 }
-function lagreSpelval(s) {
+function lagreFilter(f) {
   const b = getBruker();
-  b.innstillinger.spelval = s;
+  b.innstillinger.filter = f;
   setBruker(b);
 }
-function startFritt() {
-  const s = spelvalFraSkjerm();
-  lagreSpelval(s);
-  const seed = dag + ':' + Date.now();
-  startØkt(spelSett(s, seed, getMastery()), { fritt: true, dagleg: false, mini: s, seed });
+function startFrittModus(mod) {
+  const spelval = { mod, tabellar: filterFraSkjerm().tabellar, typar: $('fritt-typar').value };
+  lagreFilter(filterForSpel(spelval));
+  const seed = dag + ':' + mod + ':' + Date.now();
+  startØkt(spelSett(spelval, seed, getMastery()), {
+    fritt: true, dagleg: false, mini: spelval, seed,
+    rekordNyckel: rekordNyckel(spelval),
+  });
 }
-function startPreset(key) {
-  const p = taPreset(key);
-  if (!p) return;
-  const s = normaliserSpelval(spelvalAvPreset(p));
-  s.preset = p.key;
-  lagreSpelval(s);
-  const seed = dag + ':' + p.key + ':' + Date.now();
-  startØkt(spelSett(s, seed), { fritt: true, dagleg: false, mini: s, seed });
+function modusNamn(mod) { return t('fritt.' + mod); }
+
+// Klokka i fritreningsøkt: nedteljing i Minuttet, oppatt teljing i dei andre.
+// Feilfri har ikkje klokke — «x på rad» har plassen øvst i staden.
+function fridKlokke() {
+  const mod = økt.mini.mod;
+  if (mod === 'feilfri') return '';
+  if (mod === 'minutt') return '⏳ ' + formaterTid(Math.max(0, MINUTT_MS - (Date.now() - økt.start)));
+  return '⏱ ' + formaterTid(Date.now() - økt.start);
 }
-function miniNamn() {
-  const s = økt && økt.mini;
-  if (!s) return '';
-  if (s.preset) return taPreset(s.preset)?.namn || s.preset;
-  const nm = 'mini.mod.' + s.mod; return t(nm);
+function fridTopp() {
+  const mod = økt.mini.mod;
+  $('framsteg').textContent = fridFramsteg();
+  $('spill-poeng').textContent = `${modusNamn(mod)} · ${økt.poeng} p`;
 }
-// Tid per oppgåve i minispel: null = eige tempo (kvar) / berre totaltid (tel).
-function miniTidForOppgåve() {
-  const s = økt && økt.mini;
-  if (!s) return null;
-  return tidPerOppgåveMs(s, økt.i);
+// Framstegsfeltet øvst i fritreningsøkta: teljar (tjue), rekkjeteljing (feilfri) eller klokke.
+function fridFramsteg() {
+  const mod = økt.mini.mod;
+  if (mod === 'tjue') return `${økt.i + 1} / ${TJUE_ANTALL}`;
+  if (mod === 'feilfri') return økt.streak >= 1 ? t('fritt.feilfri.rad', { n: økt.streak }) : '';
+  return fridKlokke();
 }
 
 function startØkt(oppgaver, meta) {
@@ -198,11 +196,14 @@ function startØkt(oppgaver, meta) {
     start: Date.now(), t0: 0, oppgaveT0: 0, tidPer: [], svar: '', omprov: false,
     ventarSvar: false, fritt: meta.fritt, dagleg: meta.dagleg,
     mini: meta.mini || null, seed: meta.seed || null, sluttarsak: null,
+    rekordNyckel: meta.rekordNyckel || null,
   };
   visSkjerm('spill');
   $('spill-rekke').textContent = '';
+  // «Ferdig»-knappen høyrer berre til chill (utan tidspress).
+  $('knapp-ferdig').hidden = !(økt.mini && økt.mini.mod === 'chill');
   visNesteOppgave();
-  startTelUr();
+  startFridUr();
 }
 
 function visNesteOppgave() {
@@ -217,15 +218,13 @@ function visNesteOppgave() {
 
   const m = økt.mini;
   if (m) {
-    if (m.mod === 'tel') $('framsteg').textContent = telTidTekst();
-    else if (m.mod === 'beste') $('framsteg').textContent = `${økt.i + 1} · ${økt.riktige} ✓`;
-    else $('framsteg').textContent = `${økt.i + 1} · ⏱ ${Math.round(miniTidForOppgåve() / 1000)} s`;
-    $('spill-poeng').textContent = `${miniNamn()} · ${økt.poeng} p`;
+    fridTopp();
+    $('spill-rekke').textContent = m.mod === 'feilfri' && økt.streak >= 1 ? '🔥' + økt.streak : '';
   } else {
     $('framsteg').textContent = `${økt.i + 1} / ${økt.oppgaver.length}`;
     $('spill-poeng').textContent = (økt.fritt ? t('spill.øving') + ' · ' : '') + økt.poeng + ' p';
   }
-  $('spill-rekke').textContent = økt.streak >= 2 ? '🔥' + økt.streak : '';
+  if (!m) $('spill-rekke').textContent = økt.streak >= 2 ? '🔥' + økt.streak : '';
   $('tilbakemelding').textContent = '';
   $('tilbakemelding').className = 'tilbakemelding';
   const sf = $('svarfelt');
@@ -272,8 +271,10 @@ let tidsRaf = null;
 function startTidsbar() {
   const bar = $('tidsbar');
   cancelAnimationFrame(tidsRaf);
-  const tMini = økt.mini ? miniTidForOppgåve() : null;
-  const T = tMini || (økt.fritt ? SNIPP_4S * 1.5 : tenketidMs(getNivå()));
+  // Fritreining: ingi tid per oppgåve (Minuttet har ur på heile økta).
+  if (økt.mini) { bar.style.visibility = 'hidden'; return; }
+  bar.style.visibility = 'visible';
+  const T = økt.fritt ? SNIPP_4S * 1.5 : tenketidMs(getNivå());
   const start = performance.now();
   const beveg = (no) => {
     const f = Math.min(1, (no - start) / T);
@@ -286,12 +287,10 @@ function startTidsbar() {
 function stoppTidsbar() { cancelAnimationFrame(tidsRaf); }
 
 // Tenketida: berre for daglege sett — utløp = vis fasit, la spelaren øve vidare (utan poeng).
-// Minispel med fast tid per oppgåve («beste»/«trepp») — utløp = tida er ute for oppgåva.
+// Fritreininga har ingi tid per oppgåve (Minuttet har tid på HEILE økta, sjå fridUr).
 let tenketidUr = null;
 function startNedtelling() {
   clearTimeout(tenketidUr);
-  const tMini = økt.mini ? miniTidForOppgåve() : null;
-  if (tMini) { tenketidUr = setTimeout(miniTidsUtløp, tMini); return; }
   if (økt.fritt) return;
   tenketidUr = setTimeout(tidsUtløp, tenketidMs(getNivå()));
 }
@@ -300,31 +299,22 @@ function tidsUtløp() {
   if (!økt || !økt.ventarSvar) return;
   visFasitOgOmprov(t('utløp'));
 }
-function miniTidsUtløp() {
-  if (!økt || !økt.ventarSvar) return;
-  const m = økt.mini;
-  if (m.mod === 'beste' || m.mod === 'trepp') {
-    // «Éin feil = slutt» gjeld òg for tida er ute.
-    økt.feil += 1;
-    avsluttMini('utløp');
-  }
-  // «tel»/«kvar»: ingen fast tid per oppgåve — skjer ikkje.
-}
 
-// «tel»-modussen: felles nedteljing for heile økta.
-let telUr = null;
-function telRestMs() { return Math.max(0, telTotalMs(økt.mini) - (Date.now() - økt.start)); }
-function telTidTekst() { return '⏱ ' + formaterTid(telRestMs()); }
-function startTelUr() {
-  clearInterval(telUr);
-  if (!økt || !økt.mini || økt.mini.mod !== 'tel') return;
-  telUr = setInterval(() => {
-    if (!økt || !økt.mini || økt.mini.mod !== 'tel') { clearInterval(telUr); return; }
-    $('framsteg').textContent = telTidTekst();
-    if (telRestMs() <= 0) { clearInterval(telUr); avsluttMini('tidsslutt'); }
+// Fritreingsuret: tel/kortar kloka på skjermen; Minuttet tek slutt når tida er ute.
+let fridUr = null;
+function startFridUr() {
+  clearInterval(fridUr);
+  if (!økt || !økt.mini) return;
+  fridUr = setInterval(() => {
+    if (!økt || !økt.mini) { clearInterval(fridUr); return; }
+    $('framsteg').textContent = fridFramsteg();
+    if (økt.mini.mod === 'minutt' && Date.now() - økt.start >= MINUTT_MS) {
+      clearInterval(fridUr);
+      avsluttFrid('tidsslutt');
+    }
   }, 250);
 }
-function stoppTelUr() { clearInterval(telUr); }
+function stoppFridUr() { clearInterval(fridUr); }
 
 // ---------- Svarinnsamling ----------
 function sifferEndring(tast) {
@@ -392,33 +382,30 @@ function leverSvar() {
     const r = poengForSvar(true, svartMs, økt.streak, økt.omprov);
     økt.streak = r.streak;
     økt.riktige += 1;
-    let miniR = null;
+    let fridP = 0;
     if (økt.mini) {
-      // Minispela: eigne poengreglar (halv sum for 1/2/5/10, 1,5× for tøffe
-      // fakta, synkande fartspoeng innanfor oppgåvetida).
-      const tOppgave = økt.mini.mod === 'tel'
-        ? Math.min(telRestMs() + svartMs, 10000)
-        : (tidPerOppgåveMs(økt.mini, økt.i) || svartMs);
-      miniR = miniPoeng(op, svartMs, tOppgave);
-      økt.poeng += miniR.sum;
+      // Fritreining: 1 p per rette; «tjue» legg til fartspoeng (0–10).
+      fridP = fridPoeng(økt.mini.mod, svartMs);
+      økt.poeng += fridP;
     } else if (!økt.fritt) {
       økt.poeng += r.poeng;
     }
     $('spill-poeng').textContent = økt.mini
-      ? `${miniNamn()} · ${økt.poeng} p`
+      ? `${modusNamn(økt.mini.mod)} · ${økt.poeng} p`
       : (økt.fritt ? t('spill.øving') + ' · ' : '') + økt.poeng + ' p';
-    $('spill-rekke').textContent = økt.streak >= 2 ? '🔥' + økt.streak : '';
+    if (økt.mini && økt.mini.mod === 'feilfri') {
+      $('spill-rekke').textContent = økt.streak >= 1 ? '🔥' + økt.streak : '';
+      $('framsteg').textContent = t('fritt.feilfri.rad', { n: økt.streak });
+    } else if (!økt.mini) $('spill-rekke').textContent = økt.streak >= 2 ? '🔥' + økt.streak : '';
 
     const ros = [t('ros.1'), t('ros.2'), t('ros.3'), t('ros.4'), t('ros.5'), t('ros.6')];
     let tekst = ros[Math.floor(Math.random() * ros.length)];
     const bonusTekst = [];
-    if (økt.mini && miniR) {
-      if (miniR.grunn <= 5) bonusTekst.push(t('mini.halv', { g: miniR.grunn }));
-      else if (miniR.grunn >= 15) bonusTekst.push(t('mini.toft', { g: miniR.grunn }));
-      if (miniR.fart) bonusTekst.push(t('bonus.tid', { n: miniR.fart }));
-    } else {
+    if (!økt.mini) {
       if (r.bonus.tid) bonusTekst.push(t('bonus.tid', { n: r.bonus.tid }));
       if (r.bonus.rekke) bonusTekst.push(t('bonus.rekke', { n: r.bonus.rekke }));
+    } else if (fridP > 1) {
+      bonusTekst.push(t('bonus.tid', { n: fridP - 1 }));
     }
     if (bonusTekst.length) tekst += '  ' + bonusTekst.join(' ');
     tb.textContent = tekst;
@@ -426,7 +413,7 @@ function leverSvar() {
 
     if (!økt.fritt) {
       const re = $('svarfelt').getBoundingClientRect();
-      const vinn = økt.mini ? miniR.sum : r.poeng;
+      const vinn = økt.mini ? fridP : r.poeng;
       flyPoeng('+' + vinn, re.left + re.width / 2 - 20, re.top - 10);
     }
     spillLyd(r.bonus.rekke ? 'bonus' : 'riktig', innstr);
@@ -445,22 +432,13 @@ function leverSvar() {
     vibrasjon([50, 30, 50], innstr.vibrasjon !== false);
     $('oppgave').classList.add('rists');
     setTimeout(() => $('oppgave').classList.remove('rists'), 600);
-    if (økt.mini && økt.mini.mod === 'beste') {
-      // «Éin feil = spelet er slutt» — vis fasit ei kort stund, avslutt.
+    if (økt.mini && økt.mini.mod === 'feilfri') {
+      // «Feilfri»: fyrste feil stoppar økta — vis fasit ei kort stund, avslutt.
       oppdaterMastery(op, false, svartMs);
-      stoppTidsbar(); stoppNedtelling();
+      stoppTidsbar(); stoppNedtelling(); stoppFridUr();
       økt.ventarSvar = false;
-      visFasitKort(t('mini.ein-feil'));
-      setTimeout(() => avsluttMini('feil'), 1700);
-      return;
-    }
-    if (økt.mini && økt.mini.mod === 'trepp') {
-      // Treppen: her òg — feil stoppar spelet.
-      oppdaterMastery(op, false, svartMs);
-      stoppTidsbar(); stoppNedtelling();
-      økt.ventarSvar = false;
-      visFasitKort(t('mini.trepp-feil'));
-      setTimeout(() => avsluttMini('feil'), 1700);
+      visFasitKort(t('fritt.feilfri.stopp'));
+      setTimeout(() => avsluttFrid('feil'), 1700);
       return;
     }
     visFasitOgOmprov(null);
@@ -525,33 +503,32 @@ function visFasitKort(innleiing) {
   $('sammenlikning').hidden = true;
 }
 
-// Avslutting av minileik: tel record, bygg kort av data.
-function avsluttMini(årsak) {
+// Avslutting av fritreingsøkt: tel rekord for modusen (berre mestring —
+// nivå, strek og avatarar er urørte), bygg kort av data.
+function avsluttFrid(årsak) {
   if (!økt) return; // allereie avslutta (avbrot/undervegs)
-  stoppTidsbar(); stoppNedtelling(); stoppTelUr();
+  stoppTidsbar(); stoppNedtelling(); stoppFridUr();
   økt.ventarSvar = false;
   økt.sluttarsak = årsak;
   const tidMs = Date.now() - økt.start;
   const innstr = innstillinger();
   spillLyd('slutt', innstr);
+  const mod = økt.mini.mod;
   const data = {
-    mini: økt.mini, mod: økt.mini.mod, namn: miniNamn(),
+    frid: økt.mini, mod, namn: modusNamn(mod),
     riktige: økt.riktige, feil: økt.feil, poeng: økt.poeng,
     tidMs, årsak, rekord: null,
   };
   const snittMs = økt.riktige ? Math.round(økt.tidPer.reduce((s, v) => s + v, 0) / økt.riktige) : 0;
   data.snittMs = snittMs;
-  const nyckel = økt.mini.preset
-    ? 'p:' + økt.mini.preset
-    : `m:${økt.mini.mod}:${økt.mini.tabell}:${økt.mini.typar}:${økt.mini.tidS}:${økt.mini.startS}:${økt.mini.tidPerS}:${økt.mini.antall}`;
-  data.rekord = oppdaterMinibest(nyckel, { poeng: økt.poeng, riktige: økt.riktige, dato: dag });
+  data.rekord = oppdaterMinibest(økt.rekordNyckel, { poeng: økt.poeng, riktige: økt.riktige, tidMs, dato: dag });
   renderResultat(data);
   visSkjerm('resultat');
   økt = null;
 }
 
 async function avslutt() {
-  if (økt.mini) { avsluttMini('fardig'); return; }
+  if (økt.mini) { avsluttFrid('ferdig'); return; }
   stoppTidsbar();
   stoppNedtelling();
   const tidMs = Date.now() - økt.start;
@@ -633,26 +610,41 @@ function renderResultat(data) {
   const premie = data.premie;
   const ferdigPremie = premie && !(premie instanceof Promise) ? premie : null;
   let HTML = '';
-  if (data.mini) {
-    const arsakNøkkel = 'mini.arsak.' + data.årsak;
-    const årsak = t(arsakNøkkel);
-    const snitt = data.snittMs ? `<div class="res-radd"><span>${t('res.snitt', { t: formaterTid(data.snittMs) })}</span></div>` : '';
+  if (data.frid) {
+    // Fasiten per modus: Minuttet tel poeng, Feilfri tel rekkja,
+    // Tjue viser tida, chill viser rette/feil (brukarkravet).
+    const hovudtal = data.mod === 'feilfri' ? `${data.riktige}`
+      : (data.mod === 'tjue' ? formaterTid(data.tidMs)
+        : (data.mod === 'chill' ? `${data.riktige}/${data.riktige + data.feil}` : `${data.poeng} p`));
+    const årskTekst = t('fritt.arsak.' + data.årsak);
     const rekord = data.rekord && data.rekord.slo && data.rekord.gamal
-      ? `<div class="milepael">${t('mini.rekord', { for: data.rekord.gamal.poeng })}</div>`
-      : (data.rekord && data.rekord.gamal
-        ? `<div class="res-radd"><span>${t('mini.best')}</span><b>${data.rekord.gamal.poeng} p</b></div>` : '');
-    HTML = `<div class="res-tal">${data.poeng} p</div>
-      <p class="lemning">${data.namn} — ${årsak}</p>
+      ? `<div class="milepael">🏆 ${data.mod === 'tjue'
+          ? t('fritt.rekord.tid', { for: formaterTid(data.rekord.gamal.tidMs) })
+          : (data.mod === 'feilfri'
+              ? t('fritt.rekord.rad', { n: data.rekord.gamal.riktige })
+              : t('mini.rekord', { for: data.rekord.gamal.poeng }))}</div>`
+      : '';
+    const poengRad = data.mod === 'chill' ? ''
+      : `<div class="res-radd"><span>${t('fritt.poeng')}</span><b>${data.poeng} p</b></div>`;
+    const tidRad = data.mod === 'tjue'
+      ? ''
+      : `<div class="res-radd"><span>${t('res.tid', { r: data.riktige, f: data.feil, t: formaterTid(data.tidMs) })}</span></div>`;
+    HTML = `<div class="res-tal">${hovudtal}</div>
+      <p class="lemning">${data.namn} — ${årskTekst}</p>
       ${rekord}
+      ${poengRad}
       <div class="res-radd"><span>${t('mini.rette')}</span><b>${data.riktige} ✓ · ${data.feil} ✗</b></div>
-      ${snitt}
+      ${tidRad}
       <div class="rad" style="margin-top:.8rem">
         <button class="cta" id="knapp-mini-att">🔁 ${t('mini.att')}</button>
       </div>`;
     $('resultat-kort').innerHTML = HTML;
     $('knapp-mini-att').addEventListener('click', () => {
-      const mini = data.mini;
-      startØkt(spelSett(mini, dag + ':' + Date.now(), getMastery()), { fritt: true, dagleg: false, mini, seed: null });
+      const frid = data.frid;
+      startØkt(spelSett(frid, dag + ':' + Date.now(), getMastery()), {
+        fritt: true, dagleg: false, mini: frid, seed: null,
+        rekordNyckel: rekordNyckel(frid),
+      });
     });
     const heim = document.createElement('div');
     heim.className = 'rad';
@@ -664,10 +656,7 @@ function renderResultat(data) {
     });
     return;
   }
-  if (data.fritt) {
-    HTML += `<div class="res-tal">${data.riktige}/${data.antall}</div>
-      <p class="lemning">${t('res.frittledd')}</p>`;
-  } else {
+  { // Dagleg sett (fritreingsøkter returnerer ovanfor)
     const snittTekst = t('res.snitt', { t: formaterTid(data.snittMs) });
     let streakNyhet = '';
     if (data.streakNyhetData?.type === 'milepael') streakNyhet = `<div class="milepael">${t('res.milepæl', { n: data.streakNyhetData.n })}</div>`;
@@ -799,66 +788,62 @@ function nyttDato() {
   try { return new Date(b.opprettet).toLocaleDateString(intlLokale()); } catch { return '–'; }
 }
 
-function byggTabellvalg() {
-  const s = $('fritt-tabell');
-  const val = s.value;
-  s.querySelectorAll('option:not([value="blande"])').forEach(o => o.remove());
-  for (let i = 1; i <= 10; i++) {
-    const o = document.createElement('option');
-    o.value = String(i); o.textContent = t('fritt.gange', { n: i });
-    s.appendChild(o);
-  }
-  if ([...s.options].some(o => o.value === val)) s.value = val;
-}
-
-// Felta som høyrest til modusen + regeltekst. Kvar gong skjermen opnar.
-function oppdaterFeltSynlegheit() {
-  const mod = $('fritt-modus').value;
-  $('felt-antall').hidden = mod !== 'kvar';
-  $('felt-tidtotal').hidden = mod !== 'tel';
-  $('felt-tidper').hidden = mod !== 'beste';
-  $('felt-starttid').hidden = mod !== 'trepp';
-  const reglar = {
-    kvar: t('fritt.regel.kvar'),
-    tel: t('fritt.regel.tel'),
-    beste: t('fritt.regel.beste'),
-    trepp: t('fritt.regel.trepp'),
-  };
-  $('fritt-reglar').textContent = reglar[mod] || '';
-}
-
-function byggPresetradd() {
-  const boks = $('preset-radd');
+// Dei fire modusknappane — éin knapp startar økta med ein gong.
+function renderModusKnappar() {
+  const boks = $('modus-radd');
   boks.innerHTML = '';
-  for (const p of PRESETS) {
+  for (const mod of MODAR) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'preset-knapp';
-    b.textContent = p.namn;
-    b.addEventListener('click', () => startPreset(p.key));
+    b.className = 'modus-knapp';
+    b.dataset.mod = mod;
+    b.setAttribute('aria-label', t('fritt.' + mod + '.ting'));
+    b.innerHTML = `<span class="modus-ikon">${t('fritt.' + mod + '.ikon')}</span><span>${t('fritt.' + mod)}</span><span class="modus-ting">${t('fritt.' + mod + '.ting')}</span>`;
+    b.addEventListener('click', () => startFrittModus(mod));
     boks.appendChild(b);
   }
 }
 
-// Opne fritreningsoppsettet: attstil valde felt + hugsande spelval.
+// Delte filter: tabell-chips (1–10) + typevelgar — eitt felles val for alle modusane.
+function renderTabellChips() {
+  const boks = $('tabell-chips');
+  boks.innerHTML = '';
+  for (let i = 1; i <= 10; i++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tabell-chip';
+    b.dataset.tabell = String(i);
+    b.textContent = String(i);
+    b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', t('fritt.gange', { n: i }));
+    b.addEventListener('click', () => {
+      b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+      oppdaterAlleChips();
+    });
+    boks.appendChild(b);
+  }
+}
+// Null må vere vald: er alle chips av, tel alle tabellane (vis alle som valde).
+function oppdaterAlleChips() {
+  const chips = [...document.querySelectorAll('.tabell-chip')];
+  if (!chips.some(c => c.getAttribute('aria-pressed') === 'true')) {
+    chips.forEach(c => c.setAttribute('aria-pressed', 'true'));
+  }
+}
+
+// Opne fritrenings skjermen: attstil delte filter + regeltekst.
 function frittOppsettVis() {
   sisteRender = frittOppsettVis;
-  const lagra = innstillinger().spelval;
-  if (lagra && MODAR.includes(lagra.mod)) {
-    $('fritt-modus').value = lagra.mod;
-    $('fritt-tidtotal').value = String(lagra.tidS);
-    $('fritt-starttid').value = String(lagra.startS);
-    $('fritt-tidper').value = String(lagra.tidPerS);
-    $('fritt-antall').value = String(lagra.antall);
-    $('fritt-typar').value = lagra.typar;
+  renderModusKnappar();
+  renderTabellChips();
+  const f = normaliserFilter(innstillinger().filter || {});
+  for (const c of document.querySelectorAll('.tabell-chip')) {
+    c.setAttribute('aria-pressed', f.tabellar.includes(Number(c.dataset.tabell)) ? 'true' : 'false');
   }
-  byggTabellvalg();
-  if (lagra && lagra.tabell) {
-    const s = $('fritt-tabell');
-    if ([...s.options].some(o => o.value === String(lagra.tabell))) s.value = String(lagra.tabell);
-  }
-  oppdaterFeltSynlegheit();
-  byggPresetradd();
+  const typar = $('fritt-typar');
+  if ([...typar.options].some(o => o.value === f.typar)) typar.value = f.typar;
+  const beste = getMinibest(rekordNyckel({ mod: 'minutt', tabellar: f.tabellar, typar: f.typar }));
+  $('fritt-rekord').textContent = beste ? t('fritt.best', { p: beste.poeng }) : '';
 }
 
 function byggForelderVising() {
@@ -894,8 +879,7 @@ function bind() {
   $('knapp-start-dag').addEventListener('click', startDaglig);
   $('knapp-fritrening').addEventListener('click', () => { visSkjerm('fritt-oppsett'); frittOppsettVis(); });
   $('knapp-galleri').addEventListener('click', () => visGalleri(null));
-  $('knapp-start-fritt').addEventListener('click', startFritt);
-  $('fritt-modus').addEventListener('change', oppdaterFeltSynlegheit);
+  $('knapp-ferdig').addEventListener('click', () => { if (økt && økt.mini && økt.mini.mod === 'chill') avsluttFrid('ferdig'); });
   $('niva-boks').addEventListener('click', () => {
     const nivå = getNivå();
     const krav = kravSnittMs(nivå);
@@ -904,7 +888,9 @@ function bind() {
       : t('toast.nivamaks', { n: nivå, a: antallForNivå(nivå), t: tenketidMs(nivå) / 1000 }));
   });
   $('knapp-avbryt').addEventListener('click', () => {
-    stoppTidsbar(); stoppNedtelling(); stoppTelUr(); økt = null; visSkjerm('heim'); oppdaterHeim();
+    stoppTidsbar(); stoppNedtelling(); stoppFridUr(); økt = null;
+    $('knapp-ferdig').hidden = true;
+    visSkjerm('heim'); oppdaterHeim();
   });
   for (const b of document.querySelectorAll('.tilbake')) {
     b.addEventListener('click', () => { visSkjerm(b.dataset.att); oppdaterHeim(); });

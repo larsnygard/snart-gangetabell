@@ -221,7 +221,7 @@ export function frittSett(tabell, antall, mastery, seed) {
 /**
  * Sett for minispela (spelmodi i fritreninga). Same oppgåvetypar som dagssettet,
  * men med vald tabell-filter og type-fordeling. mastery verkar IKKJE inn her.
- * @param {object} spelval {mod, tabell:'blande'|'1'..'10', typar:'alle'|'favoritt'|'direkte'|'manglende'|'produkt'|'sammenligning'|'rekke'|'taffe', seed}
+ * @param {object} spelval {mod, tabellar:number[], typar:'alle'|'favoritt'|'direkte'|'manglende'|'produkt'|'sammenligning'|'rekke'|'taffe', seed}
  */
 // Deficit round-robin: vel kvar steg den typen som har største attverande
 // andel (attverande tal / målandel) — spreier overskotet jamt utover i
@@ -246,15 +246,15 @@ function jamFordeling(andel, antall) {
 }
 
 export function miniSett(spelval, seed, antall = 100, mastery = null) {
-  if (spelval.typar === 'favoritt' && mastery) {
-    return frittSett(spelval.tabell, antall, mastery, seed);
-  }
-  const rng = rngFromString(`spel:${spelval.mod}:${spelval.tabell}:${spelval.typar}:${seed}`);
-  const tabellVelg = spelval.tabell === 'blande' ? null : Number(spelval.tabell);
+  const rng = rngFromString(`spel:${spelval.mod ?? ''}:${(spelval.tabellar ?? []).join('+')}:${spelval.typar}:${seed}`);
+  // Fleirvalde tabellar: talet (1–10) må vere med i valet (tabellVelg = null = alle).
+  const fleirval = Array.isArray(spelval.tabellar)
+    && spelval.tabellar.length && spelval.tabellar.length < 10
+    ? new Set(spelval.tabellar.map(Number)) : null;
   const alle = [];
   for (let a = 1; a <= 10; a++) {
     for (let b = 1; b <= 10; b++) {
-      if (tabellVelg && a !== tabellVelg && b !== tabellVelg) continue;
+      if (fleirval && !fleirval.has(a) && !fleirval.has(b)) continue;
       alle.push([a, b]);
     }
   }
